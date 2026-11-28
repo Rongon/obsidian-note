@@ -232,6 +232,8 @@
   },
   "active": "c55d575e5b0772a5",
   "lastOpenFiles": [
+    "Blog-2026-11-28-before-sec3.md.bak",
+    "_rewrite3.py",
     "Interview2026.md",
     "Blog.md",
     "WorkExperience.md",
@@ -248,7 +250,6 @@
     "_fmtqa.py",
     "_adda.py",
     "_fixrule.py",
-    "_addq.py",
     "_bak_we_reorder.md",
     "_bak_we_2208.md",
     "_archive/Blog-hardest-2026-11-11.md",
@@ -277,7 +278,6 @@
     "Pnpm.md",
     "AI.md",
     "PLUGINS.md",
-    "Interview.md",
     "未命名.canvas"
   ]
 }
