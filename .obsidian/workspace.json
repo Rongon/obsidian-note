@@ -232,6 +232,10 @@
   },
   "active": "c55d575e5b0772a5",
   "lastOpenFiles": [
+    "_restore_sec1.py",
+    "_tmp_back.md",
+    "_drop_tag2.py",
+    "_drop_tag.py",
     "Blog-2026-11-28-before-sec3.md.bak",
     "_rewrite3.py",
     "Interview2026.md",
@@ -247,9 +251,6 @@
     "_qfmt.py",
     "_fix3.py",
     "_bak_we_before_fmt.md",
-    "_fmtqa.py",
-    "_adda.py",
-    "_fixrule.py",
     "_bak_we_reorder.md",
     "_bak_we_2208.md",
     "_archive/Blog-hardest-2026-11-11.md",
@@ -277,7 +278,6 @@
     "20261102203014491.png",
     "Pnpm.md",
     "AI.md",
-    "PLUGINS.md",
     "未命名.canvas"
   ]
 }
