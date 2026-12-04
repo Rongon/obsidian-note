@@ -63,8 +63,7 @@
               "title": "AI"
             }
           }
-        ],
-        "currentTab": 3
+        ]
       }
     ],
     "direction": "vertical"
@@ -128,7 +127,7 @@
             "state": {
               "type": "outline",
               "state": {
-                "file": "AI.md",
+                "file": "Interview2026.md",
                 "followCursor": false,
                 "showSearch": true,
                 "searchQuery": ""
@@ -244,8 +243,9 @@
       "obsidian-git:Open Git source control": false
     }
   },
-  "active": "772ec373c92781d1",
+  "active": "c8962521f7c6699a",
   "lastOpenFiles": [
+    "AI.md",
     "AI.md.bak-201807",
     "Blog.md",
     "PLUGINS.md~RF136fb5.TMP",
@@ -263,7 +263,6 @@
     "VueRouter.md",
     "_tmp_block.md",
     "_archive/Blog-2026-11-19-before-lazy.md",
-    "_ins_ci.py",
     "_bak_we_before_fmt.md",
     "_bak_we_reorder.md",
     "_bak_we_2208.md",
@@ -291,7 +290,6 @@
     "20261102203305843.png",
     "20261102203014491.png",
     "Pnpm.md",
-    "AI.md",
     "未命名.canvas"
   ]
 }
