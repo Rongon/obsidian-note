@@ -4985,4 +4985,207 @@ useEffect(() => {
 ---
 # 现代牙科
 
+## Flutter / Dart 八股（主，30 题）
 
+#### 1. Flutter 为什么性能好？
+
+自绘引擎（Skia/Impeller），不依赖平台原生控件；Release 走 AOT，Dart 直接编译成机器码。
+
+#### 2. 三棵树是什么？
+
+Widget（不可变配置，≈JSX）→ Element（实例与生命周期，≈fiber）→ RenderObject（布局绘制，≈DOM）。Widget 频繁重建很便宜，真正贵的是 RenderObject。
+
+#### 3. StatelessWidget 和 StatefulWidget 的区别？
+
+前者无状态、一次 build；后者靠 `State` 持有可变状态，`setState` 后重建。
+
+#### 4. State 的生命周期？
+
+`createState → initState → didChangeDependencies → build → didUpdateWidget → dispose`
+
+#### 5. `setState` 的原理？
+
+标记当前 Element 为 dirty → 下一帧重建该子树。**不能在 `build` 里调**，会无限重建。
+
+#### 6. BuildContext 是什么？
+
+树中位置的引用，用来向上查 `Theme`/`MediaQuery`/`Provider`。异步回来用之前要判 `mounted`。
+
+#### 7. Key 有什么用？
+
+帮助框架在同级列表中正确复用 Element；列表增删/排序、或同类型 Widget 需要保状态时必须给。
+
+#### 8. Flutter 的布局模型？
+
+约束下传（父给子 `BoxConstraints`）、尺寸上传（子选尺寸）、父级定位。没有 CSS 的 float 和 margin 合并。
+
+#### 9. Row / Column / Expanded / Flexible 的区别？
+
+`Expanded` = `Flexible(fit: tight)`，按 flex 分剩余空间；`Flexible` 允许子组件小于分配尺寸。
+
+#### 10. ListView.builder 为什么比 Column 好？
+
+懒构建 + 视口回收，只建可见项——就是 web 里的虚拟滚动。
+
+#### 11. 状态管理怎么选？
+
+小项目 `setState` + `Provider`；中大型 Riverpod / Bloc（可测、可预测）。别为 demo 上重型方案。
+
+#### 12. FutureBuilder / StreamBuilder 是什么？
+
+把异步数据三态（waiting / data / error）渲染成 UI；`StreamBuilder` 用于多次推送。
+
+#### 13. Future 和 Stream 的区别？
+
+Future 单次结果（≈Promise）；Stream 多次事件（≈可订阅的异步序列）。
+
+#### 14. async/await 与事件循环？
+
+Dart 单线程 + 事件循环（event loop + microtask 队列）；`await` 不阻塞 UI 线程。
+
+#### 15. Isolate 是什么？
+
+独立内存的并发单元，用于 CPU 密集任务；`compute()` 是简化封装。isolate 之间不共享可变对象。
+
+#### 16. 热重载和热重启的区别？
+
+热重载注入新代码、保留 State；热重启重建整棵树、丢状态；两者都不走 AOT。
+
+#### 17. pubspec.yaml 干什么？
+
+依赖、资源、版本约束；`flutter pub get` ≈ `npm install`。
+
+#### 18. Platform Channel 是什么？
+
+Dart 与原生（Java/Kotlin/ObjC）通信的通道，MethodChannel / EventChannel。
+
+#### 19. 路由怎么做？
+
+`Navigator.push` 传页面；复杂场景用 `go_router`（Web URL、深链）。
+
+#### 20. 主题怎么管？
+
+`ThemeData` / Material 3，`Theme.of(context)` 取；颜色与字体集中管理。
+
+#### 21. 国际化怎么做？
+
+`flutter_localizations` + `intl` + `l10n.yaml`，`AppLocalizations.of(context)`。
+
+#### 22. 图片加载怎么做？
+
+`Image.network` 自带缓存；生产用 `cached_network_image`；注意内存与解码尺寸。
+
+#### 23. 性能怎么优化？
+
+多用 `const`、`RepaintBoundary` 切重绘、`build` 里别做重活、列表用 builder、用 DevTools Timeline 找掉帧。
+
+#### 24. 手势怎么处理？
+
+`GestureDetector`（原始）、`InkWell`（带水波纹）；注意手势竞技。
+
+#### 25. 动画怎么做？
+
+隐式动画（`AnimatedContainer` 等）够用；需要精确控制用 `AnimationController + Tween`。
+
+#### 26. 表单校验？
+
+`Form` + `TextFormField` + `validator`，用 `GlobalKey<FormState>` 触发校验。
+
+#### 27. 网络请求？
+
+`http` 够用，`dio` 带拦截器/超时/重试；JSON 模型用 `json_serializable` / `freezed` 生成（≈TS 类型 + zod）。
+
+#### 28. 错误处理？
+
+边界 `try/catch`、统一错误对象、`FlutterError.onError` 上报；UI 必须有失败态。
+
+#### 29. 怎么测试？
+
+`test`（单测）、`flutter_test`（Widget 测试）、`integration_test`（端到端）。
+
+#### 30. 怎么打包？
+
+`flutter build apk/ipa`，签名走 keystore / 证书；也能 `flutter build web`。
+
+---
+## Python / Django 八股（辅，12 题）
+
+#### 1. 列表推导和生成器的区别？
+
+推导立即生成列表；生成器 `yield` 惰性求值、省内存。
+
+#### 2. `*args` / `**kwargs` 是什么？
+
+任意位置参数元组 / 关键字参数字典，常与默认参数配合做转发。
+
+#### 3. 装饰器是什么？
+
+接收函数返回函数的高阶函数；`@login_required`、`@app.route` 都是它。
+
+#### 4. 浅拷贝和深拷贝？
+
+`copy.copy` 复制一层；`deepcopy` 递归复制，注意循环引用。
+
+#### 5. GIL 是什么？
+
+同一时刻只有一个线程执行字节码；CPU 密集用多进程（`multiprocessing`），IO 密集用线程/异步。
+
+#### 6. with 语句的作用？
+
+上下文管理器（`__enter__` / `__exit__`），保证资源释放，等价 try/finally。
+
+#### 7. 类型注解有什么用？
+
+可读性 + IDE / mypy 静态检查；运行时不强制。
+
+#### 8. 异常处理原则？
+
+只捕具体异常，别裸 `except`；`else` / `finally` 的用途说清楚。
+
+#### 9. Django 的请求流程？
+
+`urls.py` 路由 → `views.py` 处理 → `models.py` 取数 → 模板/序列化返回（MTV）。
+
+#### 10. ORM 常见操作与 N+1？
+
+`filter` / `exclude` / `annotate` / `values`；外键用 `select_related`（JOIN），多对多用 `prefetch_related`（两次查询再拼装）。
+
+#### 11. migrations 是什么？
+
+模型到表结构的版本化迁移：`makemigrations` 生成、`migrate` 执行。
+
+#### 12. 怎么三步出接口？
+
+`serializer` + `ViewSet` + `router` → `/api/xxx/` 全套 CRUD；或 `APIView` 手写。
+
+## 八、SQL 八股（辅，8 题）
+
+#### 1. 四种 JOIN？
+
+INNER / LEFT / RIGHT / FULL；`LEFT JOIN` 保留左表全量，未匹配为 NULL。
+
+#### 2. SQL 的执行顺序？
+
+FROM → ON → JOIN → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT。
+
+#### 3. 索引为什么会失效？
+
+列上套函数/表达式、前缀 `%` 模糊查询、隐式类型转换、低区分度列。
+
+#### 4. 事务与隔离级别？
+
+读未提交 / 读已提交 / 可重复读 / 串行化；对应脏读、不可重复读、幻读。
+
+#### 5. 死锁怎么产生？
+
+多事务循环等待资源；对策：固定加锁顺序、缩短事务、`SELECT ... FOR UPDATE NOWAIT`。
+
+#### 6. 分页怎么写？
+
+`LIMIT ? OFFSET ?`；SQL Server 用 `OFFSET ? ROWS FETCH NEXT ? ROWS ONLY` 或 `TOP`。深分页换成游标（`WHERE id > ?`）。
+
+#### 7. 慢查询怎么查？
+
+看执行计划（EXPLAIN / SSMS 执行计划）→ 补索引 / 改写子查询 / 减少回表 / 分页游标化。
+
+---
