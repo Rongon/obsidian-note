@@ -7,7 +7,7 @@
 - 维护约定：每次新增或删除技能后，同步更新本文件
 - 「是否需要主动使用」打 ✅ 的技能，frontmatter 写了 `disable-model-invocation: true`：不会出现在模型的技能目录里，模型永远不自动加载，只能你打 `/技能名` 主动调用；未打勾的模型可自行判断加载
 - 第四列只对需要主动调用的技能填写（模型自动加载的技能，什么时候用它由描述决定，不需要你记）
-- 最后核对：桌面端会话，磁盘 39 个目录，模型可见 35 个
+- 最后核对：桌面端会话，磁盘 40 个目录，模型可见 36 个
 
 ## 技能列表
 
@@ -28,6 +28,7 @@
 | `i-have-adhd`                   | ✅        | 把输出改造成 ADHD 友好：先给下一步动作、编号、每轮复述进度                       | 你在推进多步任务、需要每条回复都以「下一步」开头时打 `/i-have-adhd`；学习或发散讨论时说 `normal mode` 关掉 |
 | `json-canvas`                   |          | 创建 / 编辑 .canvas（JSON Canvas）：脑图、流程图                    |                                                                      |
 | `knap`                          |          | 用模板 + 结构化数据渲染 Markdown（JSON / CSV → 笔记）                |                                                                      |
+| `modern-web-guidance`           |          | 检索现代 Web 平台写法：213 个用例 / 277 个特性，给原生替代方案与 Baseline 兼容建议 |                                                                      |
 | `opencli-adapter-author`        |          | 给一个新网站写 OpenCLI adapter（从侦察到验证）                        |                                                                      |
 | `opencli-autofix`               |          | opencli 命令挂掉时，自动修 adapter 并提 issue                     |                                                                      |
 | `opencli-browser`               |          | 驱动真实 Chrome 窗口：看页面、填表、走登录流程、抽数据                        |                                                                      |
@@ -53,13 +54,14 @@
 | `web-design-guidelines`         |          | 按 Web Interface Guidelines 审查 UI 代码（无障碍 / UX）          |                                                                      |
 | `writing-guidelines`            |          | 按 Writing Guidelines 审查文档与文案                           |                                                                      |
 
-共 39 个技能，其中 4 个需要你主动调用：`grill-me`、`handoff`、`i-have-adhd`、`teach`。
+共 40 个技能，其中 4 个需要你主动调用：`grill-me`、`handoff`、`i-have-adhd`、`teach`。
 
 ## DSH 自带技能（不在上面那个目录里，桌面端额外提供）
 
 | 技能 | 一句话功能 |
 | --- | --- |
 | `diagnose-windows-sandbox-acl` | Windows 上遇到沙箱访问被拒时，检查并修复 ACL |
+| `dsh-doc` | DSH 自身的事实：功能、设置、插件、预设、工具、技能的运作方式 |
 | `genui` | dsh-ui 交互组件的语法与字段参考 |
 | `office` | Office 文档总入口，按需选下面的细分技能 |
 | `office-docx` | 创建 / 读取 / 编辑 Word 文档（.docx） |
