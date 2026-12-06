@@ -5192,48 +5192,7 @@ FROM → ON → JOIN → WHERE → GROUP BY → HAVING → SELECT → ORDER BY �
 
 ## 九、自我介绍（HR 面 · 2026-12-06 上午 10:00）
 
-> 规则：HR 面不讲技术名词、不主动报年限、结尾不提问。技术细节全留给技术面。
 
-### 9.1 中文口头版（约 70 秒）
-
-您好，我叫曾泽龙，2023 年毕业，学的是物联网工程，之后在微柏软件做开发，做的是企业内部用的管理系统。
-
-我做的事概括起来是：让信息很多、很复杂的页面变得流畅好用。这类系统页面上堆的东西特别密，经常出现一打开就卡住、要等很久的情况，我负责把这些地方找出来、改掉。有一次一个页面上有四百多行数据，一展开整个页面就卡死，我把原因找出来重新做了结构，改完之后打开基本是立刻就能用。
-
-除了工作，我自己做了一个网站，专门用来研究「怎么让网页打开得更快」。我会把同一个网站做成优化前和优化后两个版本，用真实数据对比：优化前打开要八秒多，优化后不到一秒。
-
-另外我平时开发一直用 AI 工具，但我不会直接拿它给的东西就用。我的习惯是想清楚要什么，让它先写一版，然后自己逐条检查——有没有写错的地方、有没有安全隐患，确认没问题了才用。
-
-我看这个岗位，是因为义齿是真正做实业的，而且要供到很多国家和地区，这种业务背后的系统是要长期用、长期维护的。我更喜欢做能一直做下去、越做越熟的事情，而不是一次性交付。
-
-### 9.2 中文极简版（约 30 秒）
-
-您好，我叫曾泽龙，2023 年毕业，学的是物联网工程，之后在微柏软件做开发，做企业内部的管理系统。我比较擅长把信息很多、很复杂的页面做得流畅好用；也自己做过一个专门研究网页打开速度的网站，优化前后有真实的对比数据。平时开发我会用 AI 工具，但会自己逐条检查它写的东西。
-
-### 9.3 English version
-
-#### 完整版（约 60 秒）
-
-Good morning. My name is Zeng Zelong. I graduated in 2023 with a degree in Internet of Things engineering, and then I worked as a developer at Weibai Software. I built internal management systems for the company.
-
-My job is to make complex pages with a lot of information smooth and easy to use. These pages often freeze or load slowly, and I find the cause and fix it. Once a page had more than 400 rows of data, and it froze when opened. I found the reason, restructured it, and after that it opened almost instantly.
-
-Outside work, I built my own website to study how to make web pages load faster. I made two versions from the same site, before and after optimization, and compared them with real data: before, it took more than eight seconds to open; after, less than one second.
-
-I also use AI tools every day in my work, but I do not use what it writes right away. I set the goal first, let it write a draft, then check every part myself, for mistakes and for security problems, and only then use it.
-
-I am interested in this position because dental prosthetics is a real manufacturing business with customers in many countries. The systems behind it will be used and maintained for many years. I like work that I can keep improving, not one-time delivery. Thank you.
-
-#### 极简版（约 30 秒）
-
-Good morning. My name is Zeng Zelong. I graduated in 2023 with a degree in Internet of Things engineering, and then I worked as a developer at Weibai Software. I am good at making complex pages with a lot of information smooth and easy to use. I also built my own website to study page speed, and I have real before-and-after data. In daily work I use AI tools, but I always check the code myself before using it. Thank you.
-
-### 9.4 四条禁令
-
-- **HR 面一个技术名词都不讲**（Flutter、框架名、SQL、接口、竞态这类词全去掉）。技术留给技术面；HR 听不懂等于白说，还可能被当成背书。
-- **不说「主导」**。个人项目一律「独立完成」，团队部分说「负责」「参与」。
-- **不主动说年限**。被问才答「2024 年 5 月到 2026 年 3 月在微柏」，不加「将近两年」这类修饰。
-- **不报虚数字**。HR 面只保留两个：四百多行那次、八秒多到不到一秒。
 
 ### 9.5 HR 面最可能追问的 6 个问题（提前想好一句答法）
 
