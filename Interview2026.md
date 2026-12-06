@@ -5192,8 +5192,28 @@ FROM → ON → JOIN → WHERE → GROUP BY → HAVING → SELECT → ORDER BY �
 
 ## 九、自我介绍（HR 面 · 2026-12-06 上午 10:00）
 
-您好，我叫曾泽龙，2023 年毕业与江苏科技大学，学的是物联网工程，之后在微柏软件做前端开发，做企业内部的管理系统。我比较擅长把信息很多、很复杂的页面做得流畅好用；也自己做过一个专门研究网页打开速度的网站，优化前后有真实的对比数据。平时开发我会用 AI 工具，但会自己逐条检查它写的东西。
+你好，我是曾泽龙，广东人，现在在广州，粤语没问题，对深圳也不陌生。
 
+我是计算机专业本科毕业。之前在软件公司做前端开发，主要给企业做管理系统，从需求沟通、功能开发，到测试、上线、维护，整个流程我都跟过，上一份工作做了两年。
+
+这两年我基本用 AI 工具辅助开发，现在日常开发都离不开。但我知道 AI 哪些地方会出错，不会直接用它给的东西——我自己做的网站，AI 改错了会被自动检查拦下来，上不了线。
+
+我工作几年下来比较清楚自己想做什么，这次是希望找个地方长期做下去。我看到贵司是自己开发内部系统的，不是接外面的项目，这种环境我觉得能做得久。
+
+我现在已离职，随时可以到岗。
+
+---
+Hello, I'm Zeng Zelong. I'm from Guangdong and currently based in Guangzhou. Cantonese is my native language, and I know Shenzhen quite well too.
+
+I have a bachelor's degree in computer science. I worked as a front-end developer at a software company, mainly building management systems for enterprises. I was involved in the whole cycle — requirements, development, testing, release, and maintenance. I stayed there for two years.
+
+Over the past two years, I've been using AI tools in development, and now they're part of my daily work. But I know where AI tends to go wrong, so I don't just accept whatever it produces. The website I built has an automatic check — if AI breaks something, the check catches it and the code can't go live.
+
+After a few years of working, I have a clearer sense of what I want to do, so this time I'm looking for a place to stay long-term. I saw that your company develops its internal systems in-house rather than taking on outside projects — that's the kind of environment I could stay in.
+
+I've already left my previous job, so I can start immediately.
+
+---
 ### 9.5 HR 面最可能追问的 6 个问题（提前想好一句答法）
 
 1. 为什么想换？（别说前公司坏话：说想往「能长期维护的业务系统」走）
