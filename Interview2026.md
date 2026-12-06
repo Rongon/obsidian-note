@@ -5203,15 +5203,9 @@ FROM → ON → JOIN → WHERE → GROUP BY → HAVING → SELECT → ORDER BY �
 我现在已离职，随时可以到岗。
 
 ---
-Hello, I'm Zeng Zelong. I'm from Guangdong and currently based in Guangzhou. Cantonese is my native language, and I know Shenzhen quite well too.
+「Hi, I'm Zeng Zelong, from Guangdong, currently in Guangzhou. I have a bachelor's degree in computer science and about two years of front-end experience. I use AI coding tools every day, and I built my website with them — though I always review what they generate before anything goes live.
 
-I have a bachelor's degree in computer science. I worked as a front-end developer at a software company, mainly building management systems for enterprises. I was involved in the whole cycle — requirements, development, testing, release, and maintenance. I stayed there for two years.
-
-Over the past two years, I've been using AI tools in development, and now they're part of my daily work. But I know where AI tends to go wrong, so I don't just accept whatever it produces. The website I built has an automatic check — if AI breaks something, the check catches it and the code can't go live.
-
-After a few years of working, I have a clearer sense of what I want to do, so this time I'm looking for a place to stay long-term. I saw that your company develops its internal systems in-house rather than taking on outside projects — that's the kind of environment I could stay in.
-
-I've already left my previous job, so I can start immediately.
+As for English, my reading and writing are solid: I read documentation and GitHub issues daily, using translation tools when needed. Speaking is my weaker part, so I'd be more comfortable continuing in Chinese.」
 
 ---
 ### 9.5 HR 面最可能追问的 6 个问题（提前想好一句答法）
