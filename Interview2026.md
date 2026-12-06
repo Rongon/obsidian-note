@@ -5223,12 +5223,6 @@ I also use AI coding tools every day. I do not merge AI code without review. I s
 
 For this position, I prepared a small demo with Flutter, Flask and SQL Server. I am interested in this role because dental prosthetics is a real manufacturing and global delivery business, so order tracking and production systems can be improved for a long time. Thank you.
 
-### 9.4 三条禁令
-
-- **不说「我会 Flutter」**。说「我按 JD 做了 Flutter demo」——HR 或技术面追问生产经验时，诚实说没有，但能讲清 Dart/状态管理概念。
-- **不说「主导」**。个人项目一律「独立完成」，团队部分说「负责」「参与」。
-- **不报虚数字**。只用上面三个已验证数字；「提升 60%」这类没来源的一律不出口。
-
 ### 9.5 HR 面最可能追问的 6 个问题（提前想好一句答法）
 
 1. 为什么想换？（别说前公司坏话：说业务方向想往「产品 + 数据」走）
