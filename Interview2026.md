@@ -5192,45 +5192,57 @@ FROM → ON → JOIN → WHERE → GROUP BY → HAVING → SELECT → ORDER BY �
 
 ## 九、自我介绍（HR 面 · 2026-12-06 上午 10:00）
 
-> 原则：HR 面不背技术细节。讲「做过什么 → 结果多大 → 和这岗什么关系」。
-> 三个钩子数字只用一次：**400+ 行表格**、**LCP 8.6s → 0.7s**、**传输 28MB → 1.3MB**。
+> 规则：HR 面不讲技术名词、不主动报年限、结尾不提问。技术细节全留给技术面。
 
-### 9.1 中文口头版（约 80 秒）
+### 9.1 中文口头版（约 70 秒）
 
-您好，我叫曾泽龙。2023 年毕业，专业是物联网工程。2024 年 5 月到 2026 年 3 月，我在微柏软件做前端，将近两年。
+您好，我叫曾泽龙，2023 年毕业，学的是物联网工程，之后在微柏软件做开发，做的是企业内部用的管理系统。
 
-我主要做企业后台系统，接触最多的是数据量大的表格和表单。有一次线上一个 400 多行的表格一展开页面就卡死，我定位到两个原因：一是所有单元格一次性渲染，二是滚动时整张表重渲染。后面改成行虚拟滚动加列定义缓存，首屏渲染节点从两万多个降到一千五左右。这类问题我习惯先量再改，改完留一份可复现的记录。
+我做的事概括起来是：让信息很多、很复杂的页面变得流畅好用。这类系统页面上堆的东西特别密，经常出现一打开就卡住、要等很久的情况，我负责把这些地方找出来、改掉。有一次一个页面上有四百多行数据，一展开整个页面就卡死，我把原因找出来重新做了结构，改完之后打开基本是立刻就能用。
 
-工作之外我自己做了一个技术博客，拿它当性能实验站：同一份源码构建优化前、优化后两个版本，首页 LCP 从 8.6 秒降到 0.7 秒，首屏传输从 28 MB 降到 1.3 MB，Lighthouse 评分从 52 升到 99，都是能复核的数字。
+除了工作，我自己做了一个网站，专门用来研究「怎么让网页打开得更快」。我会把同一个网站做成优化前和优化后两个版本，用真实数据对比：优化前打开要八秒多，优化后不到一秒。
 
-AI 协作我一直在用，但不是让它写完就提交。我的做法是先定约束、让它出草稿、再逐条审：竞态、注入、组件生命周期、lint 规则。这次我按岗位描述准备了一个 demo，前端用 Flutter，后端用 Flask 加 SQL Server。
+另外我平时开发一直用 AI 工具，但我不会直接拿它给的东西就用。我的习惯是想清楚要什么，让它先写一版，然后自己逐条检查——有没有写错的地方、有没有安全隐患，确认没问题了才用。
 
-选这个岗的原因：义齿是实体制造加全球交付，订单进度、生产跟踪这类系统是能长期做下去的业务；岗位前端为主，也需要 Python 和数据库，跟我想补的方向一致。
+我看这个岗位，是因为义齿是真正做实业的，而且要供到很多国家和地区，这种业务背后的系统是要长期用、长期维护的。我更喜欢做能一直做下去、越做越熟的事情，而不是一次性交付。
 
-### 9.2 中文极简版（约 30 秒，被要求「简单说说」时用）
+### 9.2 中文极简版（约 30 秒）
 
-您好，我叫曾泽龙，2023 年毕业，2024 年 5 月到 2026 年 3 月在微柏软件做前端，将近两年。主要做企业后台系统，擅长数据量大的表格和表单，也做过整站性能优化，指标都可复核。最近按岗位描述用 Flutter、Flask 和 SQL Server 做了个 demo。
+您好，我叫曾泽龙，2023 年毕业，学的是物联网工程，之后在微柏软件做开发，做企业内部的管理系统。我比较擅长把信息很多、很复杂的页面做得流畅好用；也自己做过一个专门研究网页打开速度的网站，优化前后有真实的对比数据。平时开发我会用 AI 工具，但会自己逐条检查它写的东西。
 
-### 9.3 English version (about 60 seconds)
+### 9.3 English version
 
-Good morning. My name is Zeng Zelong. I graduated in 2023, and from May 2024 to March 2026 I worked as a front-end engineer at Weibai Software, almost two years.
+#### 完整版（约 60 秒）
 
-Most of my work is enterprise admin systems, especially large data tables and forms. Once a table with over 400 rows froze the page. The cause was simple: all cells were rendered at the same time, and the whole table re-rendered on every scroll. I changed it to row virtual scrolling and column definition caching. The number of rendered nodes on the first screen went from over 20,000 to about 1,500.
+Good morning. My name is Zeng Zelong. I graduated in 2023 with a degree in Internet of Things engineering, and then I worked as a developer at Weibai Software. I built internal management systems for the company.
 
-Outside work, I built a personal blog to test web performance. I build two versions from the same source code, before and after optimization. The LCP dropped from 8.6 seconds to 0.7 seconds, and the first-screen transfer dropped from 28 MB to 1.3 MB.
+My job is to make complex pages with a lot of information smooth and easy to use. These pages often freeze or load slowly, and I find the cause and fix it. Once a page had more than 400 rows of data, and it froze when opened. I found the reason, restructured it, and after that it opened almost instantly.
 
-I also use AI coding tools every day. I do not merge AI code without review. I set the rules first, let AI write a draft, and then check it line by line: race conditions, injection risks, component lifecycle, and lint rules.
+Outside work, I built my own website to study how to make web pages load faster. I made two versions from the same site, before and after optimization, and compared them with real data: before, it took more than eight seconds to open; after, less than one second.
 
-For this position, I prepared a small demo with Flutter, Flask and SQL Server. I am interested in this role because dental prosthetics is a real manufacturing and global delivery business, so order tracking and production systems can be improved for a long time. Thank you.
+I also use AI tools every day in my work, but I do not use what it writes right away. I set the goal first, let it write a draft, then check every part myself, for mistakes and for security problems, and only then use it.
+
+I am interested in this position because dental prosthetics is a real manufacturing business with customers in many countries. The systems behind it will be used and maintained for many years. I like work that I can keep improving, not one-time delivery. Thank you.
+
+#### 极简版（约 30 秒）
+
+Good morning. My name is Zeng Zelong. I graduated in 2023 with a degree in Internet of Things engineering, and then I worked as a developer at Weibai Software. I am good at making complex pages with a lot of information smooth and easy to use. I also built my own website to study page speed, and I have real before-and-after data. In daily work I use AI tools, but I always check the code myself before using it. Thank you.
+
+### 9.4 四条禁令
+
+- **HR 面一个技术名词都不讲**（Flutter、框架名、SQL、接口、竞态这类词全去掉）。技术留给技术面；HR 听不懂等于白说，还可能被当成背书。
+- **不说「主导」**。个人项目一律「独立完成」，团队部分说「负责」「参与」。
+- **不主动说年限**。被问才答「2024 年 5 月到 2026 年 3 月在微柏」，不加「将近两年」这类修饰。
+- **不报虚数字**。HR 面只保留两个：四百多行那次、八秒多到不到一秒。
 
 ### 9.5 HR 面最可能追问的 6 个问题（提前想好一句答法）
 
-1. 为什么想换？（别说前公司坏话：说业务方向想往「产品 + 数据」走）
+1. 为什么想换？（别说前公司坏话：说想往「能长期维护的业务系统」走）
 2. 期望薪资？（10k 左右；先问对方区间，别按 12k 上限报）
-3. 什么时候能到岗？（实话：正常交接期，最快 X 周）
-4. Flutter 只会一点，怎么胜任？（给 demo + 学习速度 + AI 辅助下交付的实证）
+3. 什么时候能到岗？（实话：可以随时到岗，或按对方节奏）
+4. Flutter 只会一点，怎么胜任？（用「学习速度 + 已按岗位做过准备」回答，不讲技术细节）
 5. 能不能接受出差/驻场/加班？（先问清实际情况，别先答「都可以」）
-6. 还有什么想问？（团队规模、前三个月目标、代码评审流程、线上值班）
+6. 还有什么想问？（团队规模、前三个月目标、考核方式、有没有带教）
 
 ### 9.6 两段空窗期（HR 几乎必问，提前定好一句话）
 
@@ -5239,5 +5251,5 @@ For this position, I prepared a small demo with Flutter, Flask and SQL Server. I
 
 答法只用一句，别展开、别解释过度：
 - 第一段：「毕业后在补基础和做项目，确定方向后才正式找工作。」
-- 第二段：「离职后主要在做两件事：把个人博客的性能优化完整做完，以及按目标岗位补 Flutter、Python 和后端联调。」
-- 若被追问「为什么这么久」：把话题带回产出（博客在线可访问、demo 可跑），不要谈情绪和细枝末节。
+- 第二段：「离职后主要在做两件事：把个人网站的性能优化完整做完，以及按目标岗位做准备。」
+- 若被追问「为什么这么久」：把话题带回产出（网站能在线打开、demo 能跑），不谈情绪和细枝末节。
