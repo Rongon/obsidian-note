@@ -49,8 +49,7 @@
               "title": "AI"
             }
           }
-        ],
-        "currentTab": 2
+        ]
       }
     ],
     "direction": "vertical"
@@ -114,7 +113,7 @@
             "state": {
               "type": "outline",
               "state": {
-                "file": "AI.md",
+                "file": "Interview2026.md",
                 "followCursor": false,
                 "showSearch": true,
                 "searchQuery": ""
@@ -230,16 +229,17 @@
       "obsidian-git:Open Git source control": false
     }
   },
-  "active": "b4a73bf02849b5be",
+  "active": "c8962521f7c6699a",
   "lastOpenFiles": [
+    "Blog.md",
+    "AI.md",
+    "20261208234730637.png",
     "20261208231626302.png",
     "WorkExperience.md",
     "Interview2026.md",
     "SKILLS.md",
     "Interview2026.md.bak-211042",
-    "AI.md",
     "AI.md.bak-201807",
-    "Blog.md",
     "PLUGINS.md~RF136fb5.TMP",
     "_restore2.py",
     "_fix4.py",
@@ -275,8 +275,6 @@
     "20261103174152136.png",
     "20261102203359613.png",
     "20261102203339407.png",
-    "20261102203305843.png",
-    "20261102203014491.png",
     "Pnpm.md",
     "未命名.canvas"
   ]
