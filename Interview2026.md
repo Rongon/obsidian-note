@@ -4989,144 +4989,473 @@ useEffect(() => {
 
 #### 1. 事件循环有哪六个阶段？
 
-timers → pending callbacks → idle/prepare → **poll** → check → close callbacks。每个阶段有自己的 FIFO 回调队列，阶段切换前会清空 `nextTick` 队列和微任务队列。
+Node 的事件循环由 libuv 驱动，一轮（tick）固定走六个阶段，顺序不变：
 
-#### 2. `setImmediate` 和 `setTimeout(0)` 谁先执行？
+```
+┌ timers ────────────┐  setTimeout / setInterval 到期回调
+│ pending callbacks  │  上一轮推迟的 I/O 回调（如 TCP 错误）
+│ idle, prepare      │  内部使用
+│ poll          ★    │  等待并处理 I/O，可能在这里阻塞
+│ check              │  setImmediate 回调
+└ close callbacks ───┘  socket.on('close') 之类
+```
 
-在 **I/O 回调里**，`setImmediate` 一定先（check 阶段紧跟 poll，同一轮）；在**主模块顶层**，顺序不确定——取决于进程启动耗时是否超过 1ms。
+三条规则：
 
-#### 3. `process.nextTick` 和 `Promise.then` 谁先？
+1. 每个阶段有自己的 FIFO 队列，会把该阶段回调**全部执行完**（poll 受系统限制除外）；
+2. **阶段切换前**，先清空 `process.nextTick` 队列，再清空 Promise 微任务队列；
+3. poll 阶段：如果队列空、且没有待执行的 timer 和 setImmediate，就在这里**阻塞等 I/O**——这就是 Node 不需要线程池等连接的原因。
 
-`nextTick` 先。Node 有两个独立队列，每个阶段结束后**先清空 `nextTick` 队列，再清空微任务队列**。所以 `nextTick` 里递归调用会饿死事件循环。
+和浏览器的区别：浏览器是「宏任务 → 微任务 → 渲染」循环；Node 没有渲染步骤，只有这六个阶段，多线程能力也靠 libuv 线程池而不是 JS 多线程。
+
+#### 2. `setImmediate`、`setTimeout(0)`、`process.nextTick`、`Promise.then` 的执行顺序？
+
+两种场景，答案相反——这是最高频的坑：
+
+**场景 A：在 I/O 回调里**（如 `fs.readFile` 的回调内）
+
+```
+nextTick → Promise → setImmediate → setTimeout(0)
+```
+
+`setImmediate` **一定先于** `setTimeout(0)`。因为此刻正处于 poll 阶段，走完 poll 直接进 check；而 timers 要等下一轮。
+
+**场景 B：在主模块顶层**
+
+`setImmediate` 和 `setTimeout(0)` **顺序不确定**，取决于进程启动耗时是否超过 1ms。
+
+`nextTick` 和 `Promise` 两种场景下都稳定在前，且 `nextTick` 永远先于 `Promise`。
+
+#### 3. `process.nextTick` 和 `Promise.then` 谁先？为什么会有两个队列？
+
+`nextTick` 先。
+
+Node 里有两个独立队列：
+
+- `process.nextTick` 队列（Node 自己的，不属于 Promise 规范）
+- 微任务队列（`Promise.then` / `queueMicrotask`）
+
+每个阶段切换前，**先清空 nextTick 队列，再清空微任务队列**。
+
+风险：`nextTick` 里递归调 `nextTick` 会**饿死事件循环**——内部队列永远清不完，I/O 拿不到执行机会（用 `setImmediate` 才会退让）。文档明确说「用 `setImmediate` 代替递归 `nextTick`」。
 
 #### 4. `require` 和 `import` 的本质区别？
 
-`require` 同步加载、运行时求值、可以写在 `if` 里；`import` 静态解析、编译期提升、只能写在顶层、支持 tree shaking。
+| 维度 | `require`（CJS） | `import`（ESM） |
+| --- | --- | --- |
+| 加载时机 | 运行时、同步阻塞 | 编译期静态解析，提前加载 |
+| 位置 | 可以写在 `if` / 函数里 | 只能写在顶层 |
+| 拿到的值 | 基本类型是**值的拷贝** | **活的绑定**，原模块变了它也变 |
+| 静态分析 | 做不到 | 可以（tree shaking 的前提） |
+| 顶层 await | 不支持 | 支持 |
 
-#### 5. ESM 里没有 `__dirname`，怎么拿当前文件路径？
+一句话：`require` 是「执行到才加载」，`import` 是「先分析完再执行」。
+
+#### 5. ESM 里没有 `__dirname` / `__filename` / `require`，怎么替代？
+
+因为它们来自 CJS 的模块包装函数，ESM 没有那层包装。
 
 ```js
 import { fileURLToPath } from 'node:url'
 import { dirname } from 'node:path'
-const __dirname = dirname(fileURLToPath(import.meta.url))
+
+const __filename = fileURLToPath(import.meta.url)
+const __dirname = dirname(__filename)
 ```
 
-#### 6. 循环依赖会发生什么？
+原理：ESM 里当前模块地址在 `import.meta.url`（`file://` 开头的 URL），要先转成本地路径。
 
-CJS 返回**未完成的 exports 对象**（拿到 `undefined`）；ESM 因为有 TDZ，访问未初始化的绑定**直接报 ReferenceError**。
+另外读 JSON 也不能 `require` 了：要么 `fs.readFileSync` 手动 `JSON.parse`，要么用 `with { type: 'json' }` 导入断言。
 
-#### 7. 为什么需要 Buffer？
+#### 6. 循环依赖会发生什么？CJS 和 ESM 有什么不同？
 
-JS 字符串是 UTF-16，处理不了原始字节。Buffer 是 Node 的二进制容器（继承 `Uint8Array`），文件读写、网络传输、图片处理都靠它。
+**CJS**：A → B → A 时，B 拿到的 A 是**还没执行完的 exports 对象**，可能是 `{}` 或只有部分属性 → 运行时 `undefined` 报错。
 
-#### 8. Stream 有哪四种？
+**ESM**：因为有 TDZ（暂时性死区），访问还没初始化的绑定**直接抛 ReferenceError**，不会静默变成 `undefined`。
 
-`Readable` / `Writable` / `Duplex`（双工，如 TCP socket）/ `Transform`（读写并转换，如 gzip）。
+根因：CJS 是边执行边往 `module.exports` 上挂（动态），ESM 是先建好绑定关系再按顺序执行（静态）。
 
-#### 9. 什么是背压（backpressure）？
+工程做法：不要在模块顶层互相调用，把依赖注入或延迟到函数内部使用。
 
-可写端处理不过来时 `write()` 返回 `false`，可读端应暂停写。`pipe()` 内部自动处理；手写时监听 `drain` 事件再继续。
+#### 7. 为什么需要 Buffer？它和 `Uint8Array` 是什么关系？
 
-#### 10. `process.env` 用来干什么？
+JS 字符串是 UTF-16，处理不了原始字节；而 Node 要读写文件、走 TCP、处理图片音视频，全是二进制。
 
-读环境变量。`NODE_ENV=production` 控制构建与日志级别；密钥放 `.env` 用 `dotenv` 加载，**`.env` 绝不能提交到 git**。
+Buffer 是 Node 的二进制容器：
+
+- 本质是 `Uint8Array` 的子类，所以能直接用数组 API；
+- 用**堆外内存**（V8 堆之外），不占 V8 的 GC 压力；
+- 小于 4KB 的 Buffer 从内部 8KB 池里切，避免频繁分配小对象。
+
+常用：`Buffer.from('abc')`、`buf.toString('utf8')`、`Buffer.alloc(10)`（清零）vs `Buffer.allocUnsafe(10)`（不清零、更快，但可能读到脏数据）。
+
+#### 8. Stream 有哪四种？为什么用它？
+
+四种：
+
+- `Readable`：只读，如 `fs.createReadStream`、HTTP request
+- `Writable`：只写，如 `fs.createWriteStream`、HTTP response
+- `Duplex`：双工，读写独立，如 TCP socket
+- `Transform`：双工 + 读写之间有转换，如 `zlib.createGzip`、`crypto.createCipheriv`
+
+为什么用：**不把整个数据读进内存**。1GB 的文件用 `readFile` 会直接 OOM，用 Stream 只占几十 KB 缓冲区，还能边读边处理（首字节延迟低）。
+
+#### 9. 什么是背压（backpressure）？怎么处理？
+
+背压 = 生产速度 > 消费速度时的流量控制。
+
+机制：每个 Stream 有 `highWaterMark`（字节流默认 16KB，对象流默认 16 个）。`write()` 返回 `false` 表示内部缓冲区已满，应该暂停写。
+
+`pipe()` 会自动处理：它监听 `drain` 事件，等消费端腾出空间再继续读。
+
+手写时要：
+
+```js
+if (!res.write(chunk)) {
+  await once(res, 'drain')
+}
+```
+
+不处理背压的后果：内存暴涨，最终 OOM。
+
+#### 10. `process.env` 用来干什么？有什么安全注意点？
+
+读环境变量，是 12-Factor App 的标准做法——**配置与代码分离**，同一份镜像可以在不同环境跑。
+
+典型：`NODE_ENV` 控制构建和日志级别；`DATABASE_URL`、`API_KEY` 这类密钥。
+
+安全点：
+
+- `.env` 必须进 `.gitignore`，绝不能提交；
+- 前端项目只有 `VITE_` / `NEXT_PUBLIC_` 前缀的变量会被打进客户端 bundle，其余**绝不能加前缀**（加了就等于公开）；
+- 值都是**字符串**，`process.env.PORT` 拿到的是 `"3000"` 不是 `3000`。
 
 #### 11. `process.argv` 是什么？
 
-命令行参数数组。`argv[0]` 是 node 路径，`argv[1]` 是脚本路径，用户参数从 `argv[2]` 开始。
+命令行参数数组：`argv[0]` 是 node 可执行文件路径，`argv[1]` 是脚本路径，`argv[2]` 起才是用户参数。
+
+`process.argv.slice(2)` 拿到干净参数。
+
+但不要手写解析——用 `commander` / `yargs`。手写要处理 `--flag=value`、`--flag value`、短选项合并、默认值、`--help`，很容易出 bug。
 
 #### 12. `process.exit()` 有什么坑？
 
-立即终止，**不等异步 I/O 写完**，日志可能丢。更稳的是设 `process.exitCode = 1` 后让进程自然退出。
+它是**同步强制退出**，立刻终止，不等异步 I/O 完成：
 
-#### 13. `require('xxx')` 的查找顺序？
+- stdout/stderr 可能没 flush，日志丢失（管道输出时尤其明显）；
+- 正在写的文件、正在提交的事务会被截断。
 
-内置模块（`fs`/`path`）→ 当前目录 `node_modules` → 逐级向上直到根 → 全局 `node_modules`。命中后按 `package.json` 的 `main`（新版优先 `exports`）找入口。
+更稳的做法：设 `process.exitCode = 1`，让事件循环自然结束。
+
+只在「必须立刻停」时用 `process.exit()`：启动参数错误、连不上数据库这类场景。
+
+#### 13. `require('xxx')` 的完整查找顺序？
+
+1. **内置模块**（`fs`、`path`、`node:xxx`）→ 直接返回，不查 `node_modules`
+2. 以 `./`、`../`、`/` 开头 → 按路径找，依次补全 `.js` / `.json` / `.node`
+3. 否则按包名查，从当前目录开始**逐级向上**：
+   `./node_modules/x` → `../node_modules/x` → … → 根目录 `/node_modules/x` → 全局
+4. 找到包目录后，按 `package.json` 的 `exports`（优先）→ `main` → `index.js`
+
+补充：如果 `x` 是个目录，先读它的 `package.json`，没有就找 `index.js`。
 
 #### 14. `package.json` 里 `main` / `module` / `exports` 分别给谁用？
 
-`main` 是 CJS 入口（Node 默认读）；`module` 是 ESM 入口（打包工具读）；`exports` 是**条件导出**，现代包用它同时声明 `import` / `require` / `types`——**一旦写了 `exports`，没列出的路径就访问不到了**。
+- `main`：**CJS 入口**，`require()` 和旧版 Node 读它
+- `module`：**ESM 入口**，webpack / Vite 这类打包工具读它（Node 本身不认这个字段）
+- `exports`：**条件导出**，现代包的标准做法，按 `import` / `require` / `types` / `browser` 等条件映射
 
-#### 15. `require` 有缓存吗？
+`exports` 最大的坑：一旦声明，包内其他路径就**对外全部封闭**（深层导入报 `ERR_PACKAGE_PATH_NOT_EXPORTED`），要开放子路径必须显式写 `"./sub": "./sub.js"`。
 
-有，`require.cache`，key 是解析后的绝对路径。同一模块多次 `require` 只执行一次；改了文件要清缓存才生效。
+优先级：`exports` > `module` > `main`。
+
+#### 15. `require` 有缓存吗？什么时候需要清？
+
+有，`require.cache`，key 是**解析后的绝对路径**（不是 `'./x'` 这个字符串）。
+
+后果：同一模块多次 `require` 只执行一次、返回同一个 `exports` 对象——这就是模块级单例天然成立的原因。
+
+需要清的场景：热更新、测试里改文件后重新加载、常驻进程改配置后重载。
+
+```js
+delete require.cache[require.resolve('./config')]
+```
+
+注意：只清这一个不会清它依赖的子模块，要递归清。
 
 ## Express（10 题）
 
 #### 1. 中间件的「洋葱模型」怎么走？
 
-请求按注册顺序经过中间件（外层 → 内层），响应按相反顺序回来（内层 → 外层）。`next()` 进入下一个；不调 `next()` 请求就挂住。
+请求按注册顺序**由外向内**穿过中间件，响应按**由内向外**返回。
 
-#### 2. `next(err)` 和 `next()` 有什么区别？
+```
+app.use(A)  →  进入 A，调 next()
+  app.use(B)  →  进入 B，调 next()
+    路由处理  →  生成响应
+  ←  B 中 next() 之后的代码
+←  A 中 next() 之后的代码
+```
 
-`next()` 进下一个普通中间件；`next(err)` **跳过剩下所有普通中间件，直接跳到错误中间件**。
+典型用途：计时 / 日志
+
+```js
+app.use((req, res, next) => {
+  const start = Date.now()
+  res.on('finish', () => console.log(req.method, req.url, Date.now() - start))
+  next()
+})
+```
+
+关键：`next()` 不是「结束」，是「交给下一个」；`next()` 之后还能写代码。
+
+#### 2. `next()`、`next('route')`、`next(err)` 有什么区别？
+
+- `next()`：进入下一个中间件或路由
+- `next('route')`：跳过当前路由剩下的 handler，进入**下一个同名路由**
+- `next(err)`：跳过所有普通中间件，**直接跳到错误中间件**（4 参数那个）
+
+错误会沿注册顺序往上找最近的错误处理器；一个都没有就用 Express 默认错误处理器（开发环境返回堆栈，生产环境返回 `Internal Server Error`）。
 
 #### 3. 错误中间件为什么必须写 4 个参数？
 
-Express 靠 `fn.length === 4` 识别错误处理器。少写一个就被当普通中间件，错误永远接不到。
+Express 靠 `fn.length === 4` 来识别错误处理器：
 
-#### 4. Express 5 和 4 最大的差别？
+```js
+app.use((err, req, res, next) => { /* ... */ })
+```
 
-**5.x 里 `async` 函数抛出的错误会自动传给错误中间件；4.x 不会**——4.x 必须 `try/catch` 后 `next(err)`，否则变成 unhandled rejection。
+为什么这样设计：用参数个数做约定，不需要额外的注册 API。
 
+副作用是**少写一个参数就静默失效**——最常见的坑是写成 `(err, req, res)`，结果错误永远接不到。
+
+另外它必须放在所有路由和普通中间件**之后**。
+
+#### 4. Express 5 和 4 最大的差别是什么？
+
+**5.x 里 `async` handler 抛出的错误会自动传给错误中间件；4.x 不会。**
+
+5.x（官方文档明确写「Route handlers and middleware that return a Promise call `next(value)` automatically when they reject or throw」）：
+
+```js
+app.get('/user/:id', async (req, res) => {
+  const user = await getUserById(req.params.id)  // 抛错 → 自动 next(err)
+  res.send(user)
+})
+```
+
+4.x：rejected promise 没人接 → `unhandledRejection` → 进程可能崩。必须 `try/catch` + `next(err)`，或包一层 `asyncHandler`。
+
+其他差异：`path-to-regexp` 升级（`*` 通配符写法变了）、移除 `res.sendfile` 等废弃 API、`req.query` 改成 getter。
 #### 5. `req.params` / `req.query` / `req.body` 分别是什么？
 
-`params` 是路径参数（`/user/:id` → `{ id }`）；`query` 是查询串（`?a=1&b=2`）；`body` 是请求体，**必须先 `app.use(express.json())` 才有值**，否则是 `undefined`。
+- `req.params`：路由占位符。`/user/:id` 请求 `/user/42` → `{ id: '42' }`，**永远是字符串**
+- `req.query`：查询串。`?page=2&tag=a` → `{ page: '2', tag: 'a' }`（重复键会变数组）
+- `req.body`：请求体。**必须先 `app.use(express.json())`**，否则是 `undefined`
 
-#### 6. `app.use` 和 `app.get` 的区别？
+补充：`express.json()` 只解析 `Content-Type: application/json`，默认体积上限 100kb（传大包要调 `limit`）；表单要用 `express.urlencoded()`，文件要用 `multer`。
 
-`app.use` 匹配**路径前缀**且不区分方法（`/api` 能匹配 `/api/users`）；`app.get` 匹配**精确路径 + 指定方法**。
+#### 6. `app.use` 和 `app.get` 有什么区别？
 
-#### 7. 路由怎么拆分？
+- `app.use(path, fn)`：**前缀匹配**，且不限 HTTP 方法；`path` 可省略（默认 `/`）
+- `app.get(path, fn)`：**精确匹配**路径 + 只响应 GET
 
-`express.Router()` 建子路由，在子路由上注册，最后 `app.use('/api/users', userRouter)` 挂载。
+```
+app.use('/api', fn)  → /api、/api/users、/api/users/1 全部命中
+app.get('/api', fn)  → 只有 /api 命中
+```
+
+另一个容易踩的点：`app.use` 里拿到的 `req.url` 会**剥掉挂载前缀**。
+
+#### 7. 路由怎么拆分？`Router` 有什么好处？
+
+`express.Router()` 是一个迷你 app，有自己的中间件栈。
+
+```js
+// routes/users.js
+const router = express.Router()
+router.get('/', list)
+router.get('/:id', detail)
+module.exports = router
+
+// app.js
+app.use('/api/users', require('./routes/users'))
+```
+
+好处：按业务拆文件；**路由级中间件只作用于这一组**（`router.use(auth)` 只保护这一组路由）。
 
 #### 8. `express.json()` 为什么必须放在路由前面？
 
-中间件按注册顺序执行。放路由后面，`req.body` 还没被解析，路由里拿到的是 `undefined`。
+中间件按注册顺序执行。`express.json()` 的作用是读请求流、解析 JSON、挂到 `req.body`。
 
-#### 9. 静态资源怎么托管？
+放在路由后面：路由执行时 `req.body` 还没被赋值 → `undefined` → 校验直接失败。
 
-`app.use(express.static('public'))`，目录里的文件按路径直接访问，不用写路由。
+正确顺序：
 
-#### 10. 404 怎么处理？
+```js
+app.use(express.json())     // 1. 先解析
+app.use('/api', routes)     // 2. 再用
+app.use(errorHandler)       // 3. 最后兜错
+```
 
-在所有路由**之后**加一个兜底中间件：`app.use((req, res) => res.status(404).json({ msg: 'Not Found' }))`。
+#### 9. 静态资源怎么托管？生产环境还这么用吗？
+
+```js
+app.use(express.static('public'))
+```
+
+`public/logo.png` 直接通过 `GET /logo.png` 访问；也可以挂前缀 `app.use('/static', express.static('public'))`。
+
+底层是 `serve-static`，自带 ETag / Last-Modified，命中缓存返回 304。
+
+生产环境一般前面还有 Nginx 或 CDN，Express 这层主要在本机部署或小项目里用。注意它是**同步判断文件存在**的，高频访问大目录会有性能问题。
+
+#### 10. 404 怎么处理？顺序为什么重要？
+
+在所有路由和普通中间件**之后**加兜底：
+
+```js
+app.use((req, res) => {
+  res.status(404).json({ msg: 'Not Found' })
+})
+```
+
+顺序反了会失效：
+
+- 404 兜底放前面 → 所有请求都被它截住，路由永远执行不到
+- 错误中间件放前面 → 后面路由出错它接不到
+
+正确顺序：`json 解析` → `静态资源` → `业务路由` → `404 兜底（3 参数）` → `错误中间件（4 参数）`。
 
 ## SQL（8 题）
 
-#### 1. 为什么索引选 B+ 树，不用 B 树或哈希？
+#### 1. 为什么索引用 B+ 树，不用 B 树或哈希？
 
-B+ 树非叶子节点只存 key 不存数据，**同样的磁盘页能放更多索引项**，树更矮 IO 更少；叶子节点用链表相连，**范围查询快**。哈希只支持等值查询，不支持范围和排序。
+**B+ 树的三个优势**
 
-#### 2. 聚集索引和非聚集索引的区别？
+1. 非叶子节点只存 key、不存数据 → 一个 16KB 页能放几百个 key → **树更矮**（三层可存千万级数据）→ 磁盘 IO 更少
+2. 数据全在叶子节点，叶子之间用**双向链表**相连 → 范围查询 / `ORDER BY` 顺着链表扫，不用回上层
+3. 每次查询都走到叶子，**IO 次数稳定**，便于预估
 
-InnoDB 里**聚集索引的叶子节点存整行数据**（一张表只能有一个，通常是主键）；非聚集索引叶子只存**主键值**，查到后要**回表**再查一次。
+**B 树**：非叶子节点也存数据，同样页数能放的 key 更少、树更高；范围查询要在树里上下跳。
 
-#### 3. 哪些情况索引会失效？
+**哈希**：等值查询 O(1)，但不支持范围、排序、最左前缀，所以 InnoDB 只把它用于**自适应哈希索引**（内部自动建的），不给用户显式创建。
 
-列上用了函数（`WHERE YEAR(t) = 2026`）、隐式类型转换（`WHERE id = '123'`）、`LIKE '%关键字'`（前置通配符）、`OR` 有一边没索引、复合索引不满足**最左前缀**、用了 `!=` / `NOT IN`。
+#### 2. 聚集索引和非聚集索引的区别？什么是回表？
 
-#### 4. 复合索引 `(a, b, c)` 能命中哪些查询？
+InnoDB 里**索引即数据**：
 
-`a`、`a+b`、`a+b+c` 能命中；`b`、`c`、`b+c` 命中不了（最左前缀）。另外范围查询后面的列会失效——`WHERE a > 1 AND b = 2`，`b` 用不上索引。
+**聚集索引（聚簇索引）**
+- 叶子节点存**整行数据**
+- 一张表只有一个，通常是主键；没主键用第一个非空唯一索引；都没有则用隐藏的 `row_id`
+- 按主键顺序物理存储，所以主键建议用**自增**（避免中间插入导致页分裂）
+
+**非聚集索引（二级索引）**
+- 叶子节点存**索引列的值 + 主键值**
+- 查非索引列要**回表**：先用二级索引查到主键，再用主键查聚集索引
+
+**覆盖索引**：如果查询要的列全在二级索引里，就不用回表——这是最常用、最便宜的优化手段。
+
+#### 3. 哪些情况索引会失效？为什么？
+
+失效的本质：优化器判断「走索引比全表扫更贵」，或者根本用不上索引。
+
+六种常见场景：
+
+1. **列上做运算 / 函数**：`WHERE YEAR(created_at) = 2026` → 改成范围查询 `created_at >= '2026-01-01' AND created_at < '2027-01-01'`
+2. **隐式类型转换**：`id` 是 int 却写 `WHERE id = '123'`（等价于对列做 `CAST`）
+3. **`LIKE` 前置通配符**：`LIKE '%abc'`（后置可以：`LIKE 'abc%'`）
+4. **`OR` 有一边没索引** → 整条退化成全表扫，可改 `UNION`
+5. **复合索引不满足最左前缀**
+6. **`!=` / `NOT IN` / `IS NOT NULL`** 选择性差时，优化器干脆放弃
+
+排查手段：`EXPLAIN` 看 `key` 是否为 `NULL`、`type` 是否为 `ALL`。
+
+#### 4. 复合索引 `(a, b, c)` 能命中哪些查询？范围查询为什么会让后面的列失效？
+
+索引按 `a → b → c` 排序存储。
+
+**能命中**：`a`、`a+b`、`a+b+c`
+**不能命中**：`b`、`c`、`b+c`（没从最左开始）
+
+**范围查询会截断**：
+
+```sql
+WHERE a = 1 AND b > 2 AND c = 3
+```
+
+只能用到 `a` 和 `b`，`c` 用不上。因为 `b > 2` 会命中 `b` 的多个值，而在不同 `b` 之间，`c` 是各自有序、整体无序的，没法再走索引定位。
+
+所以设计复合索引时：**等值条件放前面，范围条件放最后**；`ORDER BY` 的列尽量接在等值条件之后，可以顺带避免额外排序。
 
 #### 5. LEFT JOIN 时条件写在 `ON` 和写在 `WHERE` 有什么区别？
 
-写 `ON`：只影响能不能关联上，左表所有行都保留。
-写 `WHERE`：先关联再过滤，**左表不匹配的行被过滤掉，效果退化成 INNER JOIN**。
+- 写 `ON`：只决定**右表哪一行能匹配上**，左表所有行都保留
+- 写 `WHERE`：在 JOIN 结果上再过滤，**会把左表不匹配的行也删掉**
 
-#### 6. 事务的四个隔离级别分别解决什么？
+例子（要「所有用户 + 他们的已支付订单」）：
 
-读未提交（什么都不解决，会脏读）→ 读已提交（解决脏读，仍有不可重复读）→ 可重复读（解决不可重复读，InnoDB 默认，靠 MVCC）→ 串行化（全解决，并发最差）。
+```sql
+-- ❌ 错的：没订单的用户 o.status 是 NULL，被 WHERE 过滤掉，退化成 INNER JOIN
+SELECT * FROM users u
+LEFT JOIN orders o ON o.user_id = u.id
+WHERE o.status = 'paid'
 
-#### 7. 什么是幻读？InnoDB 怎么解决？
+-- ✅ 对的：条件放 ON 里，左表全保留
+SELECT * FROM users u
+LEFT JOIN orders o ON o.user_id = u.id AND o.status = 'paid'
+```
 
-同一事务内两次查**同一范围**，第二次多出了行（别人插入了）。InnoDB 在可重复读级别用 **Next-Key Lock（间隙锁 + 行锁）** 阻止范围内的插入。
+一句话：**过滤右表条件写 `ON`，过滤左表条件写 `WHERE`。**
+
+#### 6. 事务的四个隔离级别分别解决什么问题？
+
+| 级别 | 脏读 | 不可重复读 | 幻读 |
+| --- | --- | --- | --- |
+| 读未提交 RU | 会 | 会 | 会 |
+| 读已提交 RC | 不会 | 会 | 会 |
+| 可重复读 RR（InnoDB 默认） | 不会 | 不会 | 标准定义会，InnoDB 用 Next-Key Lock 挡住了 |
+| 串行化 | 不会 | 不会 | 不会 |
+
+三种异常的定义：
+
+- **脏读**：读到别人**未提交**的数据（对方回滚就作废了）
+- **不可重复读**：同一行两次读到不同值（别人 UPDATE 并提交）
+- **幻读**：同一范围两次查，**行数变了**（别人 INSERT 并提交）
+
+实现方式：RC / RR 的普通读靠 **MVCC**（读 undo log 里的历史版本，不加锁）；加锁读（`SELECT ... FOR UPDATE`）和写操作靠**行锁 + 间隙锁**。
+
+#### 7. 什么是幻读？InnoDB 具体怎么解决？
+
+幻读：同一事务内两次执行**同一个范围查询**，第二次多出了行。
+
+InnoDB 在 RR 级别下分两种情况解决：
+
+- **快照读**（普通 `SELECT`）：靠 MVCC，读的是事务开始时的快照，新插入的行本来就看不见
+- **当前读**（`SELECT ... FOR UPDATE` / `UPDATE` / `DELETE`）：靠 **Next-Key Lock**
+
+`Next-Key Lock` = 记录锁 + 间隙锁（Gap Lock），锁住索引记录**以及记录之间的间隙**，让别人插不进来。
+
+代价：锁的范围大、并发低。所以业务上要尽量避免无索引的范围更新，否则可能退化成锁全表。
 
 #### 8. 一条 SQL 很慢，你怎么排查？
 
-先 `EXPLAIN` 看 `type`（是否 `ALL` 全表扫）、`key`（有没有用上索引）、`rows`（扫了多少行）；再对照索引失效的场景；然后加复合索引、避免 `SELECT *`、减少回表。
+四步：
+
+**① `EXPLAIN` 看执行计划**
+
+| 字段 | 关注什么 |
+| --- | --- |
+| `type` | `ALL` = 全表扫，要优化；`ref` / `range` / `const` 可接受 |
+| `key` | 实际用的索引；`NULL` 就是没走索引 |
+| `rows` | 预估扫描行数，越大越慢 |
+| `Extra` | `Using filesort` / `Using temporary` 都是危险信号 |
+
+**② 对照索引失效的六种场景**（函数、隐式转换、前置通配符、`OR`、最左前缀、`!=`）
+
+**③ 优化手段**：加复合索引、覆盖索引免回表、避免 `SELECT *`、深翻页改用游标（`WHERE id > ? LIMIT 20` 而不是 `LIMIT 100000, 20`）
+
+**④ 还慢就看数据量**：是否需要分区、归档历史数据、读写分离
 
 ---
 # 现代牙科
