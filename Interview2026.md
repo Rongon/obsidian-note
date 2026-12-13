@@ -5330,14 +5330,28 @@ A：旧版 UC / QQ 浏览器不认 `dvh`，直接写会让整个页面高度塌�
 **Q：微信里怎么自定义分享卡片？**
 A：必须走微信 JS-SDK：公众号 + 后端签名（`jsapi_ticket`）+ 域名备案与 JS 安全域名配置，前端单独拿不到。所以按 UA 分流：微信内提示「点右上角 ··· 转发」，其他环境给复制链接。这是我故意留的降级路径，因为真实项目里 80% 的活动页分享都踩过这个坑。
 
-**Q：为什么 GitHub Pages 上线会白屏？**
-A：项目站点路径带仓库名 `/<repo>/`，`base` 不配就全 404——但本地 `dev` 完全正常，所以最容易漏。`vite.config.ts` 里 `REPO_NAME` 单一常量，和仓库名绑死。
-
 **Q：首屏性能你怎么保证？**
 A：首屏零图片请求——金币堆、放射光条全是 CSS 画的；LCP 的瓶颈通常就是图。产物 gzip 后 CSS 36.8 KB / JS 42 KB，Vant 走按需引入不引全量样式。真机弱网再补 `content-visibility` 和关键 CSS 内联。
 
 **Q：为什么视觉长这样？**
 A：大促页的真实感不来自精致，而来自信息密度和商业物料：券、播报、已抢进度、参与人数必须有。所以我刻意让间距不均匀（8/10/12/20 混用）、三种卡片质感并存、保留“已抢光/已签到”这些不完美状态。第一版我按常规设计系统做，出来就“很 AI”，改版才补上这些物料。
+
+### 4.1 上线链路复核记录（2026-12-14，联网 + 本地实测）
+
+写这条是因为**文档只写通用坑、不写“本项目现状”，会自相矛盾**。
+
+| 检查项 | 结果 | 依据 |
+| --- | --- | --- |
+| `base` 是否生效 | ✅ 已生效 | `dist/index.html` 引用 `/h5-coin/assets/*`，本地以该前缀请求返回 200（JS 108 KB） |
+| 仓库改名风险 | ⚠️ 存在但收敛 | 只改 `vite.config.ts` 的 `REPO_NAME` 一行 |
+| Pages Source 未切 Actions | ❌ **唯一待办** | 不切则 `deploy-pages` 失败（不发布，不是白屏） |
+| `actions/checkout` | ✅ `@v7` = v7.0.1（2026-07-20） | GitHub API releases |
+| `pnpm/setup` | ✅ `@v3` = v3.2.0（2026-11-12），要求 pnpm ≥ 11 | 本项目 `packageManager: pnpm@11.9.0`，`pnpm-lock.yaml` 已入库 |
+| `actions/upload-pages-artifact` | ✅ `@v5` = v5.0.0 | GitHub API releases |
+| `actions/deploy-pages` | ✅ `@v5` = v5.0.1 | GitHub API releases |
+| 单页路由刷新 404 | ⏸ 暂不存在 | 无 vue-router；日后加 history 模式需补 `404.html` 兜底 |
+
+**一个会骗人的假象**：在 PowerShell 5.1 里 `Get-Content dist\index.html` 中文会显示成 `鏄熼€夊晢鍩?`，那是控制台按 GBK 解码 UTF-8 的显示问题，文件本身正常（标题「星选商城 · 会员日金币季」）。别当 bug 修。
 
 ## 5 缺口（主动说，不要被问出来）
 
