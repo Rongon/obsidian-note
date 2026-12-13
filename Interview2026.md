@@ -5299,7 +5299,7 @@ As for English, my reading and writing are solid: I read documentation and GitHu
 # 酷麦计算机
 ## 1 一句话介绍（背下来，30 秒）
 
-> 一个可上线的移动端大促活动页：会员日金币季，签到攒金币、领券、做任务。Vue3 + TypeScript + Vite + Vant 按需引入，状态全在浏览器本地、离线可跑。核心是领取状态机——先快照再请求，成功才落盘，失败回滚，配三处连点保护；券有可领/已领/抢光三态，走单一判定入口。兼容上做了 `dvh` 兜底、刘海屏 `safe-area`、微信分享按 UA 降级。构建产物 gzip 后 CSS 36.8 KB、JS 42 KB，首屏零图片请求。
+> 一个移动端大促活动页：会员日金币季，签到攒金币、领券、做任务。Vue3 + TypeScript + Vite + Vant 按需引入，状态全在浏览器本地，不依赖后端。核心是领取状态机——先快照再请求，成功才落盘，失败回滚，四个动作入口都有防重；券有可领/已领/抢光三态，走单一判定入口。兼容上做了刘海屏 `safe-area`、微信分享按 UA 降级。构建产物 gzip 后 CSS 35.8 KB、JS 40.9 KB，首屏零图片请求。
 
 ## 3 现场 3 分钟演示动线（照着走）
 
@@ -5314,27 +5314,23 @@ As for English, my reading and writing are solid: I read documentation and GitHu
 ## 4 技术点与追问（面试官会怎么问）
 
 **Q：领取为什么要“快照 + 回滚”？直接 `balance += 30` 不行吗？**
-A：不行。请求是异步的，失败时如果状态已经改了，用户看到“提示失败但金币加了”，这是线上最典型的资损问题。所以每个动作是「快照 → 请求 → 成功才改状态并落盘，失败回滚快照」。三处连点保护（`claimingDaily` / `busyTaskId` / `busyCouponId`）防重复提交。
+A：不行。请求是异步的，失败时如果状态已经改了，用户看到“提示失败但金币加了”，这是线上最典型的资损问题。所以每个动作是「快照 → 请求 → 成功才改状态并落盘，失败回滚快照」。四个动作入口都做了防重（`claimingDaily` / `busyTaskId` / `busyCouponId` / `redeeming`）。
 **追问：连点保护用 loading 就够了吗？** 不够，用户可能手快在 loading 置位前触发两次；所以判重放在 action 入口，`if (busy) return`，而不是只靠按钮 disabled。
 
 **Q：券为什么要有三态？**
-A：可领 / 已领取 / 已抢光。抢光是服务端事实，前端短路不发请求；已领置灰不可点；状态判定收敛到 `couponState()` 一个函数，避免三个地方各写一遍 `if`。已领/已抢光**不隐藏**，用户要能看见“我拿到过什么、什么没了”。
+A：可领 / 已领取 / 已抢光。抢光（`soldOut`，本 demo 写在 `config/activity.ts`，真实项目由服务端下发）直接短路不发请求；已领置灰不可点；状态判定收敛到 `couponState()` 一个函数，避免三个地方各写一遍 `if`。已领/已抢光**不隐藏**，用户要能看见“我拿到过什么、什么没了”。
 
 **Q：数据存 localStorage，换设备就丢了，这算 bug 吗？**
-A：算已知取舍，不是 bug。真实活动必须服务端记账——前端算余额等于把奖品送人。这个 demo 没有后端，所以把状态放本地，并在页脚写明“数据仅保存在本地浏览器”。面试里我会主动讲这条，因为它正好说明我知道边界在哪。
-
-**Q：`100dvh` 有什么坑？**
-A：旧版 UC / QQ 浏览器不认 `dvh`，直接写会让整个页面高度塌成 0。所以 `min-height: 100vh` 先兜底，再用 `@supports (height: 100dvh)` 覆盖。`dvh` 本身是为了解决 iOS 地址栏收起/展开导致的 `100vh` 跳动。
-**追问：`dvh` 现在支持度？** 约 96%，Chrome 108+ / Safari 15.4+ 起，Opera Mini、部分 UC/QQ 内核没有 —— 所以兜底不能省。
+A：这不是取舍，是缺口。真实活动必须服务端记账——前端算余额，用户在 DevTools 里改 `localStorage` 就能刷金币，等于把奖品送人。这个 demo 之所以这么做，是因为 GitHub Pages 只能托管静态文件、跑不了后端，而页面要能直接点开看。代码里所有写操作收敛在 `useCoinTask.ts` 的 `request()` 一处，接后端只换这一层；页脚也写明“数据仅保存在本地浏览器”。面试要主动讲这条，不要等被问出来。
 
 **Q：微信里怎么自定义分享卡片？**
-A：必须走微信 JS-SDK：公众号 + 后端签名（`jsapi_ticket`）+ 域名备案与 JS 安全域名配置，前端单独拿不到。所以按 UA 分流：微信内提示「点右上角 ··· 转发」，其他环境给复制链接。这是我故意留的降级路径，因为真实项目里 80% 的活动页分享都踩过这个坑。
+A：必须走微信 JS-SDK：公众号 + 后端签名（`jsapi_ticket`）+ 域名备案与 JS 安全域名配置，前端单独拿不到。所以按 UA 分流：微信内提示「点右上角 ··· 转发」，其他环境给复制链接。这是刻意留的降级路径——本页部署在 `github.io`，无备案域名、无服务端签名，接了 `wx.config` 也只会报 `invalid signature`。
 
 **Q：首屏性能你怎么保证？**
-A：首屏零图片请求——金币堆、放射光条全是 CSS 画的；LCP 的瓶颈通常就是图。产物 gzip 后 CSS 36.8 KB / JS 42 KB，Vant 走按需引入不引全量样式。真机弱网再补 `content-visibility` 和关键 CSS 内联。
+A：首屏零图片请求——金币堆、放射光条全是 CSS 画的；LCP 的瓶颈通常就是图。产物 gzip 后 CSS 35.8 KB / JS 40.9 KB，Vant 走按需引入不引全量样式。真机弱网再补 `content-visibility` 和关键 CSS 内联。
 
 **Q：为什么视觉长这样？**
-A：大促页的真实感不来自精致，而来自信息密度和商业物料：券、播报、已抢进度、参与人数必须有。所以我刻意让间距不均匀（8/10/12/20 混用）、三种卡片质感并存、保留“已抢光/已签到”这些不完美状态。第一版我按常规设计系统做，出来就“很 AI”，改版才补上这些物料。
+A：大促页的真实感不来自精致，而来自信息密度和商业物料：券、播报、已抢进度、参与人数必须有。所以我刻意让间距不均匀（实际取值 6/8/10/12/14/16/20 混用，不是一套固定栅格）、三种卡片质感并存、保留“已抢光/已签到”这些不完美状态。第一版我按常规设计系统做，出来就“很 AI”，改版才补上这些物料。
 
 ### 4.1 上线链路复核记录（2026-12-14，联网 + 本地实测）
 
@@ -5342,7 +5338,7 @@ A：大促页的真实感不来自精致，而来自信息密度和商业物料�
 
 | 检查项 | 结果 | 依据 |
 | --- | --- | --- |
-| `base` 是否生效 | ✅ 已生效 | `dist/index.html` 引用 `/h5-coin/assets/*`，本地以该前缀请求返回 200（JS 108 KB） |
+| `base` 是否生效 | ✅ 已生效 | `dist/index.html` 引用 `/h5-coin/assets/*`，本地以该前缀请求返回 200（JS 105.9 KB） |
 | 仓库改名风险 | ⚠️ 存在但收敛 | 只改 `vite.config.ts` 的 `REPO_NAME` 一行 |
 | Pages Source 未切 Actions | ❌ **唯一待办** | 不切则 `deploy-pages` 失败（不发布，不是白屏） |
 | `actions/checkout` | ✅ `@v7` = v7.0.1（2026-07-20） | GitHub API releases |
@@ -5374,13 +5370,13 @@ A：大促页的真实感不来自精致，而来自信息密度和商业物料�
 
 ## 6 上线步骤（需要你操作的部分）
 
-1. GitHub 新建 **public** 仓库 `h5-coin`，**不要**勾选初始化 README（本地已有）；
-2. 本地执行（一条命令）：
-   ```bash
-   cd /d D:\FrontEnd\Program\h5-coin && git remote add origin https://github.com/<你的用户名>/h5-coin.git && git push -u origin main
+1. 仓库已建好并已推送：`origin` = `https://github.com/Rongon/h5-coin.git`（2026-12-14 本地 `git remote -v` 验证）；本地 `main` 比 `origin/main` 多 1 个 docs commit，先推一次；
+2. 本地执行（Windows PowerShell 5.1 单行；`;` 串联，`&&` 会 `ParserError`）：
+   ```powershell
+   cd D:\FrontEnd\Program\h5-coin; git push
    ```
 3. 仓库 **Settings → Pages → Build and deployment → Source** 选 **GitHub Actions**；
-4. 等 Actions 绿（约 40s），访问 `https://<你的用户名>.github.io/h5-coin/`，把地址回填到本文档第 2 节；
+4. 等 Actions 绿（约 40s），访问 `https://rongon.github.io/h5-coin/`；
 5. 把线上地址发给 HR 吴女士（配一句：周末补的 H5 活动页，可看可点）。
 
 **验收清单（我这边复核）**：手机 4G 打开不白屏、刷新状态不丢、签到/领券三态正常、PC 限宽居中、控制台无报错。
@@ -5389,7 +5385,7 @@ A：大促页的真实感不来自精致，而来自信息密度和商业物料�
 
 简历 bullet（一条，别写成三条）：
 
-> 独立完成移动端大促活动页（Vue3 + TS + Vite + Vant 按需引入，GitHub Pages 部署）：签到/任务/券包三套状态机，快照回滚 + 连点保护，`dvh`/`safe-area`/微信分享降级，产物 gzip 后 79 KB。
+> 独立完成移动端大促活动页（Vue3 + TS + Vite + Vant 按需引入，GitHub Pages 部署）：签到/任务/券包三套状态机，快照回滚 + 连点保护，`safe-area`/微信分享降级，产物 gzip 后 77 KB。
 
 **不要写的**：用户量、GMV、QPS、并发——全是编的，一问就露；也不要写“中台”“架构”。
 
