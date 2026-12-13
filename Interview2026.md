@@ -4982,6 +4982,152 @@ useEffect(() => {
     - 需要更简洁的 API 和更好的 TypeScript 体验。
         
     - 新项目、追求开发效率和性能。
+
+# Node / Express / SQL（33 题）
+
+## Node.js（15 题）
+
+#### 1. 事件循环有哪六个阶段？
+
+timers → pending callbacks → idle/prepare → **poll** → check → close callbacks。每个阶段有自己的 FIFO 回调队列，阶段切换前会清空 `nextTick` 队列和微任务队列。
+
+#### 2. `setImmediate` 和 `setTimeout(0)` 谁先执行？
+
+在 **I/O 回调里**，`setImmediate` 一定先（check 阶段紧跟 poll，同一轮）；在**主模块顶层**，顺序不确定——取决于进程启动耗时是否超过 1ms。
+
+#### 3. `process.nextTick` 和 `Promise.then` 谁先？
+
+`nextTick` 先。Node 有两个独立队列，每个阶段结束后**先清空 `nextTick` 队列，再清空微任务队列**。所以 `nextTick` 里递归调用会饿死事件循环。
+
+#### 4. `require` 和 `import` 的本质区别？
+
+`require` 同步加载、运行时求值、可以写在 `if` 里；`import` 静态解析、编译期提升、只能写在顶层、支持 tree shaking。
+
+#### 5. ESM 里没有 `__dirname`，怎么拿当前文件路径？
+
+```js
+import { fileURLToPath } from 'node:url'
+import { dirname } from 'node:path'
+const __dirname = dirname(fileURLToPath(import.meta.url))
+```
+
+#### 6. 循环依赖会发生什么？
+
+CJS 返回**未完成的 exports 对象**（拿到 `undefined`）；ESM 因为有 TDZ，访问未初始化的绑定**直接报 ReferenceError**。
+
+#### 7. 为什么需要 Buffer？
+
+JS 字符串是 UTF-16，处理不了原始字节。Buffer 是 Node 的二进制容器（继承 `Uint8Array`），文件读写、网络传输、图片处理都靠它。
+
+#### 8. Stream 有哪四种？
+
+`Readable` / `Writable` / `Duplex`（双工，如 TCP socket）/ `Transform`（读写并转换，如 gzip）。
+
+#### 9. 什么是背压（backpressure）？
+
+可写端处理不过来时 `write()` 返回 `false`，可读端应暂停写。`pipe()` 内部自动处理；手写时监听 `drain` 事件再继续。
+
+#### 10. `process.env` 用来干什么？
+
+读环境变量。`NODE_ENV=production` 控制构建与日志级别；密钥放 `.env` 用 `dotenv` 加载，**`.env` 绝不能提交到 git**。
+
+#### 11. `process.argv` 是什么？
+
+命令行参数数组。`argv[0]` 是 node 路径，`argv[1]` 是脚本路径，用户参数从 `argv[2]` 开始。
+
+#### 12. `process.exit()` 有什么坑？
+
+立即终止，**不等异步 I/O 写完**，日志可能丢。更稳的是设 `process.exitCode = 1` 后让进程自然退出。
+
+#### 13. `require('xxx')` 的查找顺序？
+
+内置模块（`fs`/`path`）→ 当前目录 `node_modules` → 逐级向上直到根 → 全局 `node_modules`。命中后按 `package.json` 的 `main`（新版优先 `exports`）找入口。
+
+#### 14. `package.json` 里 `main` / `module` / `exports` 分别给谁用？
+
+`main` 是 CJS 入口（Node 默认读）；`module` 是 ESM 入口（打包工具读）；`exports` 是**条件导出**，现代包用它同时声明 `import` / `require` / `types`——**一旦写了 `exports`，没列出的路径就访问不到了**。
+
+#### 15. `require` 有缓存吗？
+
+有，`require.cache`，key 是解析后的绝对路径。同一模块多次 `require` 只执行一次；改了文件要清缓存才生效。
+
+## Express（10 题）
+
+#### 1. 中间件的「洋葱模型」怎么走？
+
+请求按注册顺序经过中间件（外层 → 内层），响应按相反顺序回来（内层 → 外层）。`next()` 进入下一个；不调 `next()` 请求就挂住。
+
+#### 2. `next(err)` 和 `next()` 有什么区别？
+
+`next()` 进下一个普通中间件；`next(err)` **跳过剩下所有普通中间件，直接跳到错误中间件**。
+
+#### 3. 错误中间件为什么必须写 4 个参数？
+
+Express 靠 `fn.length === 4` 识别错误处理器。少写一个就被当普通中间件，错误永远接不到。
+
+#### 4. Express 5 和 4 最大的差别？
+
+**5.x 里 `async` 函数抛出的错误会自动传给错误中间件；4.x 不会**——4.x 必须 `try/catch` 后 `next(err)`，否则变成 unhandled rejection。
+
+#### 5. `req.params` / `req.query` / `req.body` 分别是什么？
+
+`params` 是路径参数（`/user/:id` → `{ id }`）；`query` 是查询串（`?a=1&b=2`）；`body` 是请求体，**必须先 `app.use(express.json())` 才有值**，否则是 `undefined`。
+
+#### 6. `app.use` 和 `app.get` 的区别？
+
+`app.use` 匹配**路径前缀**且不区分方法（`/api` 能匹配 `/api/users`）；`app.get` 匹配**精确路径 + 指定方法**。
+
+#### 7. 路由怎么拆分？
+
+`express.Router()` 建子路由，在子路由上注册，最后 `app.use('/api/users', userRouter)` 挂载。
+
+#### 8. `express.json()` 为什么必须放在路由前面？
+
+中间件按注册顺序执行。放路由后面，`req.body` 还没被解析，路由里拿到的是 `undefined`。
+
+#### 9. 静态资源怎么托管？
+
+`app.use(express.static('public'))`，目录里的文件按路径直接访问，不用写路由。
+
+#### 10. 404 怎么处理？
+
+在所有路由**之后**加一个兜底中间件：`app.use((req, res) => res.status(404).json({ msg: 'Not Found' }))`。
+
+## SQL（8 题）
+
+#### 1. 为什么索引选 B+ 树，不用 B 树或哈希？
+
+B+ 树非叶子节点只存 key 不存数据，**同样的磁盘页能放更多索引项**，树更矮 IO 更少；叶子节点用链表相连，**范围查询快**。哈希只支持等值查询，不支持范围和排序。
+
+#### 2. 聚集索引和非聚集索引的区别？
+
+InnoDB 里**聚集索引的叶子节点存整行数据**（一张表只能有一个，通常是主键）；非聚集索引叶子只存**主键值**，查到后要**回表**再查一次。
+
+#### 3. 哪些情况索引会失效？
+
+列上用了函数（`WHERE YEAR(t) = 2026`）、隐式类型转换（`WHERE id = '123'`）、`LIKE '%关键字'`（前置通配符）、`OR` 有一边没索引、复合索引不满足**最左前缀**、用了 `!=` / `NOT IN`。
+
+#### 4. 复合索引 `(a, b, c)` 能命中哪些查询？
+
+`a`、`a+b`、`a+b+c` 能命中；`b`、`c`、`b+c` 命中不了（最左前缀）。另外范围查询后面的列会失效——`WHERE a > 1 AND b = 2`，`b` 用不上索引。
+
+#### 5. LEFT JOIN 时条件写在 `ON` 和写在 `WHERE` 有什么区别？
+
+写 `ON`：只影响能不能关联上，左表所有行都保留。
+写 `WHERE`：先关联再过滤，**左表不匹配的行被过滤掉，效果退化成 INNER JOIN**。
+
+#### 6. 事务的四个隔离级别分别解决什么？
+
+读未提交（什么都不解决，会脏读）→ 读已提交（解决脏读，仍有不可重复读）→ 可重复读（解决不可重复读，InnoDB 默认，靠 MVCC）→ 串行化（全解决，并发最差）。
+
+#### 7. 什么是幻读？InnoDB 怎么解决？
+
+同一事务内两次查**同一范围**，第二次多出了行（别人插入了）。InnoDB 在可重复读级别用 **Next-Key Lock（间隙锁 + 行锁）** 阻止范围内的插入。
+
+#### 8. 一条 SQL 很慢，你怎么排查？
+
+先 `EXPLAIN` 看 `type`（是否 `ALL` 全表扫）、`key`（有没有用上索引）、`rows`（扫了多少行）；再对照索引失效的场景；然后加复合索引、避免 `SELECT *`、减少回表。
+
 ---
 # 现代牙科
 

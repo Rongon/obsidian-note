@@ -49,8 +49,7 @@
               "title": "WorkExperience"
             }
           }
-        ],
-        "currentTab": 2
+        ]
       }
     ],
     "direction": "vertical"
@@ -114,7 +113,7 @@
             "state": {
               "type": "outline",
               "state": {
-                "file": "WorkExperience.md",
+                "file": "Interview2026.md",
                 "followCursor": false,
                 "showSearch": true,
                 "searchQuery": ""
@@ -230,13 +229,14 @@
       "obsidian-git:Open Git source control": false
     }
   },
-  "active": "3aaa4d5010cd7a28",
+  "active": "c8962521f7c6699a",
   "lastOpenFiles": [
+    "Interview2026.md~RF11cb9a6.TMP",
+    "WorkExperience.md",
     "Interview2026.md",
     "Interview2026.md~RFbea089.TMP",
     "Interview2026.md~RFbe9389.TMP",
     "Interview2026.md~RF87a567.TMP",
-    "WorkExperience.md",
     "AI.md",
     "Interview2026.md~RF78caba.TMP",
     "WorkExperience.md.bak",
