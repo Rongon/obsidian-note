@@ -49,7 +49,8 @@
               "title": "WorkExperience"
             }
           }
-        ]
+        ],
+        "currentTab": 2
       }
     ],
     "direction": "vertical"
@@ -113,7 +114,7 @@
             "state": {
               "type": "outline",
               "state": {
-                "file": "Interview2026.md",
+                "file": "WorkExperience.md",
                 "followCursor": false,
                 "showSearch": true,
                 "searchQuery": ""
@@ -229,12 +230,14 @@
       "obsidian-git:Open Git source control": false
     }
   },
-  "active": "c8962521f7c6699a",
+  "active": "3aaa4d5010cd7a28",
   "lastOpenFiles": [
+    "Interview2026.md",
+    "Interview2026.md~RFbea089.TMP",
+    "Interview2026.md~RFbe9389.TMP",
     "Interview2026.md~RF87a567.TMP",
     "WorkExperience.md",
     "AI.md",
-    "Interview2026.md",
     "Interview2026.md~RF78caba.TMP",
     "WorkExperience.md.bak",
     "Blog.md",
@@ -246,10 +249,7 @@
     "PLUGINS.md~RF136fb5.TMP",
     "_restore2.py",
     "_fix4.py",
-    "_fix3.py",
-    "_restore_sec1.py",
     "_tmp_back.md",
-    "_drop_tag2.py",
     "VueRouter.md",
     "_tmp_block.md",
     "_archive/Blog-2026-11-19-before-lazy.md",
