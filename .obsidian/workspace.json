@@ -64,7 +64,7 @@
             }
           }
         ],
-        "currentTab": 3
+        "currentTab": 2
       }
     ],
     "direction": "vertical"
@@ -128,7 +128,7 @@
             "state": {
               "type": "outline",
               "state": {
-                "file": "Express.md",
+                "file": "WorkExperience.md",
                 "followCursor": false,
                 "showSearch": true,
                 "searchQuery": ""
@@ -244,11 +244,11 @@
       "obsidian-git:Open Git source control": false
     }
   },
-  "active": "9e0e6cec51321455",
+  "active": "3aaa4d5010cd7a28",
   "lastOpenFiles": [
+    "Interview2026.md",
     "Express.md",
     "Blog.md",
-    "Interview2026.md",
     "Interview2026.md.bak",
     "Interview2026.md~RF11cb9a6.TMP",
     "WorkExperience.md",
