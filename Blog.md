@@ -860,6 +860,53 @@ async function loadPosts() {
 **（3）顺带一个类型坑。** `route.query.xxx` 的类型是 `string | null | (string | null)[]`（因为 `?tag=a&tag=b` 是合法的）。只做单选时，读取要处理掉数组的情况，别在运行时意外拿到数组。
 
 ---
+## 2.6 从 Supabase 迁到自建后端：Node 函数 + PostgreSQL + GitHub OAuth
+
+### 一、它解决的问题
+
+原来评论和登录是「前端直接调 Supabase」——一个托管后端服务（BaaS），SDK 里自带登录、数据库、行级安全。它有两个问题：
+
+- **学不到东西**：接口、数据库、鉴权全被 SDK 接住了，面试里被问「后端怎么做的」答不出自己写的部分。
+- **免费版会休眠**：7 天没有请求就暂停，要靠定时任务定期 ping 保活。
+
+所以迁到自己的后端：前端不变，接口从 Supabase SDK 换成同源的 `/api/...`；服务端是一个 Node 函数（Express），数据库是 PostgreSQL（EdgeOne Makers 内置）。
+
+### 二、技术难点到底在哪
+
+#### 难点 1：同源 `/api` 省掉了跨域，但路由前缀不一样
+
+前端发的是 `/api/comments`。EdgeOne 的 Node Functions 规则是「文件路径 = URL 路径」：`cloud-functions/api/[[default]].js` 兜住 `/api/*`，但函数里 `req.url` **已经去掉了 `/api`**，所以 Express 路由要写 `/comments`，不是 `/api/comments`。写错就是全接口 404。
+
+#### 难点 2：登录态放 httpOnly Cookie，不是 localStorage
+
+GitHub OAuth 的完整流程：
+
+1. 浏览器 → `/api/auth/github/login`，服务端生成随机 `state` 写进 Cookie，302 到 `github.com/login/oauth/authorize`（带 client_id、redirect_uri、state、scope=read:user）。
+2. 用户点「同意」，GitHub 回调 `/api/auth/github/callback?code=...&state=...`。
+3. 服务端比对 state（防 CSRF）→ 用 `code + client_secret` 调 `github.com/login/oauth/access_token` 换 token → 拿 token 调 `api.github.com/user` 取用户信息。
+4. 用户 upsert 进 `users` 表，签发 JWT，放到 **httpOnly + SameSite=Lax + Secure** 的 Cookie 里，302 回原来那页。
+
+前端 JS 读不到 httpOnly Cookie，所以「我登录了吗」只能问服务端：`GET /api/auth/me`。退出登录就是把 Cookie 清掉。
+
+#### 难点 3：权限从数据库（RLS）搬到代码里
+
+上一版靠 Supabase 的 RLS（行级安全）在数据库层挡越权：读公开、写要登录、只删自己的。迁到自己后端后，Express 用服务端私钥连库（私钥可以绕过 RLS），那三条规则就没了——**必须重新写回 Express 里**：每个写接口先取当前用户，`insert` 时 user_id 取自登录态而不是请求体，`delete` 的条件带 `user_id = 当前用户`。
+
+#### 难点 4：幂等与限流靠数据库约束兜底
+
+- **幂等**：前端每次发评论先生成一个 `client_id`，网络重试时带同一个；表上有 `unique (user_id, client_id)`。重复插入 PostgreSQL 报错误码 `23505`（唯一约束冲突），后端把它当成「已经成功」返回，重复评论就压到零。
+- **限流**：30 秒内同一用户只能发一条。数据库触发器里 `raise exception 'RATE_LIMITED'`，Express 里再判断一次，两边语义一致互为兜底。
+- 校验（1~1000 字、敏感词）在服务端也做一遍——把 `CHECK (char_length(content) between 1 and 1000)` 当作最后一道。
+
+#### 难点 5：构建产物要一次包含两个版本 + 404 回退
+
+`pnpm build` 先构建快版（`base: '/'`）再构建慢版（`base: '/naive/'`），慢版的 `index.html` 改名放进 `dist/naive/`。SPA 深链接刷新 404 靠把 `index.html` 复制成 `404.html`。
+
+### 三、面试怎么说（30 秒版）
+
+「评论和登录原来直接调 Supabase。免费项目 7 天没请求会被暂停，要靠定时任务保活；更主要的是我想自己写一遍后端。所以把它迁到了同源后端：EdgeOne 的 Node 函数，Express 框架，数据库是 PostgreSQL。登录换成 GitHub OAuth：授权回调回来服务端用 code 换 access_token，签发 JWT 放 httpOnly Cookie，前端读不到，只能调 `/api/auth/me`。原来靠数据库 RLS 挡的越权（只删自己的），现在写在 Express 里。幂等和限流还是放数据库层兜底——唯一约束和触发器。」
+
+---
 # 3. 面试题 · 整个项目中你遇到过的最难的问题是什么
 ### 二、30 秒口述版（先背这一句）
 
@@ -1200,3 +1247,101 @@ Rolldown 的目标很明确：**在同一个引擎里，同时实现 esbuild 的
 
 ---
 # 开发部署上线全流程
+
+> 以本项目（Vue 3 静态站 + EdgeOne Node 函数 + PostgreSQL）为例走一遍，但每一步写的是通用的做法。
+
+## 0. 一张图看全流程
+
+本地开发 → Git 仓库 → 平台构建 → 静态托管 + 后端函数 + 数据库 → DNS 解析 → HTTPS → 线上验证
+
+## 1. 买域名
+
+域名是给用户记的地址，不是服务器。在阿里云 / 腾讯云 / Cloudflare 等域名注册商搜域名、下单，国内注册商要做实名认证，几分钟到一天后生效。
+
+拿到域名后要确认一件事：**这个域名的 DNS 服务器（NS）是谁**。
+
+- Windows：`Resolve-DnsName nognor.com -Type NS`
+- Linux / macOS：`dig NS nognor.com`
+
+本项目 `nognor.com` 的 NS 是 `*.dnspod.net`，所以它的解析记录在腾讯云 DNSPod 控制台里改；如果 NS 是注册商默认的，就在注册商控制台里改。想换成别的 DNS 服务商（如 Cloudflare）时，是把 NS 服务器改成对方给的地址——要记住：**在哪里改记录，由 NS 决定，不由域名在哪里买决定**。
+
+## 2. DNS 解析：把域名指到托管平台
+
+常见记录类型：
+
+| 类型 | 含义 | 例子 |
+| --- | --- | --- |
+| A | 域名 → IPv4 | `@` → 1.2.3.4 |
+| AAAA | 域名 → IPv6 | |
+| CNAME | 域名 → 另一个域名 | `www` → 平台给的 CNAME 目标 |
+| TXT | 验证 / 邮件 | 平台验证所有权、Google Search Console 验证 |
+| MX | 邮件服务器 | |
+
+`@` 代表根域（`nognor.com`），`www` 是子域（`www.nognor.com`）——**两条要分别配**，只配一个会出现另一个打不开。
+
+以 EdgeOne 为例：控制台 → 域名管理 → 添加自定义域名 → 平台给出一个 CNAME 目标值 → 到 DNSPod 里加一条记录：主机记录 `www`、类型 `CNAME`、记录值填平台给的目标；根域 `@` 也按平台提示配（能 CNAME 就 CNAME，不能就 A）。
+
+配完用 `Resolve-DnsName www.nognor.com` 验证。TTL 决定生效时间，从几分钟到 24 小时都有可能；**没生效之前测什么都白测**。
+
+HTTPS 证书通常平台自动签发（Let's Encrypt 等）；如果要求 DNS 验证，会加一条 TXT 记录，等签发完才有 `https`。
+
+## 3. GitHub：仓库 + OAuth App
+
+- 建仓库、推代码：`git init` → `git remote add origin` → `git push -u origin main`。
+- 登录用 GitHub OAuth：GitHub → Settings → Developer settings → OAuth Apps → New OAuth App。
+  - **Homepage URL**：网站地址（展示用，填正式域名即可）。
+  - **Authorization callback URL**：必须和代码里一致，本项目是 `https://www.nognor.com/api/auth/github/callback`。
+  - 创建后得到 Client ID；Client Secret 只显示一次，记下来。
+- 本地调试用一个单独的回调地址（`http://localhost:8787/api/auth/github/callback`），上线用一个正式域名的——**建议建两个 OAuth App，别来回改**。
+- 三个关键参数：`client_id`（公开）、`client_secret`（只放服务端）、`redirect_uri`（必须与 App 里填的一字不差，否则 GitHub 报 redirect_uri 不匹配）。
+
+## 4. 部署：静态站点 + Node 函数（以 EdgeOne Makers 为例）
+
+1. EdgeOne → 创建项目 → 连接 GitHub 仓库 → 选分支（main）→ 设置构建命令和输出目录（本项目：`pnpm build`，输出 `dist`）。
+2. 之后每次 push main 自动构建部署。构建日志里能看到：克隆仓库 → 安装依赖 → 构建 → 部署 各多久、成不成功。
+3. **SPA 的 404 回退**：静态服务器找不到文件时，要让它返回 `index.html`（不是 404 白页），前端路由才能接管。GitHub Pages 的通用做法是把 `index.html` 复制成 `404.html`；平台一般也有 SPA 回退配置。
+4. **Node 函数**：目录 `cloud-functions/` 下的文件路径就是 URL 路径，比如 `cloud-functions/api/[[default]].js` 接管 `/api/*`；`[[default]]` 在框架模式下兜底所有子路径。Node 运行时默认 v20。注意函数内 `req.url` 已去掉 `/api` 前缀。
+5. **环境变量**：平台 → 项目设置 → 环境管理。改动只对**之后的部署**生效，改完要重新部署一次。
+6. 之前的 GitHub Pages 可以保留一个跳转页（`/Blog/*` → 新域名），也可以停掉旧部署。
+
+## 5. 数据库：PostgreSQL
+
+**托管**：EdgeOne Makers → 存储 → PostgreSQL（申请开通 → 创建数据库 → SQL 编辑器中执行 `db/schema.sql`）。函数里用平台注入的连接串/密钥（服务端专用，绝不下发前端）。
+
+**本地练**：Windows 装 EDB 的安装包，组件选 PostgreSQL Server + Command Line Tools，locale 用默认。装完 `psql -U postgres`，`createdb blog`，`psql -U postgres -d blog -f db/schema.sql`。
+
+**schema 设计要点**：
+
+- 主键 `uuid primary key default gen_random_uuid()`
+- 判断长度用 `check (char_length(content) between 1 and 1000)`
+- 幂等键用 `unique (user_id, client_id)`；PostgreSQL 重复插入报错码 **23505**，后端当成功处理
+- 外键 `references users(id) on delete cascade`
+- 索引按查询顺序建：`create index on comments (post_slug, created_at desc)`
+- 限流放触发器（`raise exception 'RATE_LIMITED'`），应用层也判一次——两边语义一致，互为兜底
+- 建表脚本要幂等：`create table if not exists`、`create index if not exists`、`create or replace function`、`drop trigger if exists` 再 `create trigger`
+
+## 6. 环境变量与密钥
+
+- 本地：`.env.local`（进 `.gitignore`）；`.env.example` 只写变量名，不写值。
+- Vite 里 `VITE_*` 开头的变量会被**编译进前端 bundle**，只能放公开值（如站点 URL）。`JWT_SECRET`、`GITHUB_CLIENT_SECRET`、数据库密钥**只能放服务端环境变量**，函数里用 `process.env.XXX` 读。
+- 泄了怎么办：GitHub OAuth 的 Secret 可以重新生成；JWT 密钥换了，所有人要重新登录。
+
+## 7. 上线检查清单
+
+1. 构建日志：构建、部署都成功
+2. 首页 200；深层页面刷新也能打开（404 回退）
+3. `/api/auth/me` 返回 JSON（不是一段 HTML——如果回的是 HTML，说明请求落到了 404 回退页）
+4. 点登录 → GitHub 授权 → 回到站点 → 导航显示昵称
+5. 发一条评论 → 刷新还在 → 能删
+6. 手机打开看一遍
+7. 旧地址（GitHub Pages）还能打开（跳转页）
+
+## 8. 常见坑
+
+- DNS 还没生效就去测 → 先 `Resolve-DnsName` 确认
+- 只配了 www 没配根域 → `nognor.com` 打不开
+- OAuth 回调地址与 App 里填的不一致 → GitHub 报错
+- 环境变量改了不重新部署 → 还是旧值
+- SPA 深链接刷新 404 → 回退页
+- 接口报「不是 JSON」→ 其实是 404 回退到了 index.html
+- `.env` 提交进了 git → 密钥泄露
