@@ -5062,7 +5062,7 @@ useEffect(() => {
         
     - 新项目、追求开发效率和性能。
 
-# Node / Express / SQL（33 题）
+# Node / Express / SQL / Flutter（63 题）
 
 ## Node.js（15 题）
 
@@ -5536,211 +5536,462 @@ InnoDB 在 RR 级别下分两种情况解决：
 
 **④ 还慢就看数据量**：是否需要分区、归档历史数据、读写分离
 
----
-# 现代牙科
+## Flutter / Dart（30 题）
 
-## Flutter / Dart 八股（主，30 题）
+### Dart（10 题）
 
-#### 1. Flutter 为什么性能好？
+#### 1. Dart 是什么语言？它和 JavaScript / TypeScript 有什么区别？Flutter 为什么选它？
 
-自绘引擎（Skia/Impeller），不依赖平台原生控件；Release 走 AOT，Dart 直接编译成机器码。
+Dart 是 Google 推出的面向对象、强类型、带空安全的编程语言，语法接近 Java / C# / TS。Flutter 用它写 UI。
 
-#### 2. 三棵树是什么？
+和 JS / TS 的主要区别：
 
-Widget（不可变配置，≈JSX）→ Element（实例与生命周期，≈fiber）→ RenderObject（布局绘制，≈DOM）。Widget 频繁重建很便宜，真正贵的是 RenderObject。
+| 维度 | Dart | JavaScript / TypeScript |
+| --- | --- | --- |
+| 运行方式 | JIT（开发）+ AOT（发布编译成机器码） | 浏览器 / Node 里 JIT |
+| 类型 | **sound null safety**，编译期保证 | TS 只在编译期检查，运行时类型被抹掉 |
+| 并发 | 单线程事件循环 + Isolate（独立内存、消息通信） | 单线程 + Worker / 子进程 |
+| 生态 | 主要服务于 Flutter / 服务端 / CLI | 浏览器 + Node 全生态 |
 
-#### 3. StatelessWidget 和 StatefulWidget 的区别？
+Flutter 选它的原因：
 
-前者无状态、一次 build；后者靠 `State` 持有可变状态，`setState` 后重建。
+- **AOT 编译**：release 直接生成 ARM/x64 机器码，启动快、性能稳定，不需要 JIT 预热；
+- **JIT 支持热重载**：开发时改完代码秒级生效；
+- 语言本身带 `async/await`、`Stream`、`Isolate`，和 Flutter 的响应式框架配合紧密；
+- Dart 和 Skia/Impeller 引擎同为 Google 自家团队维护，可以一起演进。
 
-#### 4. State 的生命周期？
+补充：Flutter Web 上 Dart 会被编译成 JS（dart2js）或 Wasm（dart2wasm），不是 AOT 原生码。
 
-`createState → initState → didChangeDependencies → build → didUpdateWidget → dispose`
+#### 2. JIT 和 AOT 有什么区别？热重载是怎么做到的？
 
-#### 5. `setState` 的原理？
+| 模式 | 用在哪 | 特点 |
+| --- | --- | --- |
+| JIT（Just-In-Time） | `flutter run` / debug | Dart VM 运行时编译、可增量更新代码，**支持热重载**；启动慢、性能略低 |
+| AOT（Ahead-Of-Time） | `flutter build` / release | 构建时编译成目标平台机器码，启动快、性能高，不能热更新 |
 
-标记当前 Element 为 dirty → 下一帧重建该子树。**不能在 `build` 里调**，会无限重建。
+热重载：Debug 模式下 Dart VM 接收新的 kernel 文件，**替换正在运行的类/函数代码**，然后 Flutter 框架重建 widget 树。
 
-#### 6. BuildContext 是什么？
+- **热重载（Hot Reload）**：保留 State（输入框内容、导航栈、局部变量都在），只重建 widget；
+- **热重启（Hot Restart）**：整个 App 重新启动，State 全部丢失，相当于重开。
+- 改了 `initState`、顶层变量、`main`、枚举值这类**不在 build 路径上的东西**，热重载不生效，需要热重启或重新运行。
 
-树中位置的引用，用来向上查 `Theme`/`MediaQuery`/`Provider`。异步回来用之前要判 `mounted`。
+#### 3. `var`、`final`、`const`、`late` 有什么区别？
 
-#### 7. Key 有什么用？
+```dart
+var a = 1;            // 类型推断为 int，可以重新赋值
+a = 'x';              // ❌ 编译错误：var 一旦推断出类型，就不能换类型
+final b = DateTime.now();   // 运行期确定，只能赋值一次
+const c = 60;         // 编译期常量，必须用字面量/常量表达式
+late String name;     // 延迟初始化，用之前必须赋值
+```
 
-帮助框架在同级列表中正确复用 Element；列表增删/排序、或同类型 Widget 需要保状态时必须给。
+- `var` 不等于 `dynamic`：它的类型由首次赋值推断，之后固定；`dynamic` 才会放弃类型检查。
+- `final` 是「运行期赋一次值」：`final list = [1]; list.add(2)` ✅（引用不变，内容可变）。
+- `const` 是「编译期常量」：要求编译期就能算出来，字面量、`const` 构造的实例都可以；`const list = [1]; list.add(2)` ❌；`const` 对象会被**规范化（canonicalize）**，同样的 `const Point(1, 2)` 指向同一个实例。
+- `late`：声明时先不初始化，首次访问前赋值；常见于需要 `context` 才能初始化的字段、或依赖注入。访问未赋值的 `late` 变量会抛 `LateInitializationError`。
+
+#### 4. Dart 的空安全（null safety）是怎么工作的？`?`、`!`、`late`、`required` 怎么用？
 
-#### 8. Flutter 的布局模型？
+Dart 2.12 起默认开启 sound null safety：**类型默认为非空**，可空类型必须显式加 `?`。
+
+```dart
+String name;          // 不能为 null
+String? nickname;     // 可以为 null
+void main() {
+  print(nickname?.length);      // 安全访问，null 时返回 null
+  print(nickname!.length);      // 断言非空，null 会抛 TypeError
+  print(nickname ?? '匿名');    // 为空时给默认值
+}
+```
+
+- `?` 声明可空类型；`?.`、`??`、`??=`、`...?` 都围绕可空做处理；
+- `!` 是非空断言：**运行时真的为 null 会抛 `Null check operator used on a null value`**，能不用尽量不用；
+- flow analysis：先判断 `if (nickname != null)`，后面就能直接用 `nickname.length`，编译器能看懂；
+- `late` 可以声明非空但延后初始化；`required` 用于命名参数必须显式传；
+- sound 的意思是：**编译器保证不会出现 null 被当成非空使用**，不是靠运行时兜底。
+- 和 TS 的 `strictNullChecks` 相比：TS 的类型只在开发期存在，Dart 的类型和空安全是运行时也需要遵守的。
+
+#### 5. Dart 的构造函数有哪些形式？命名构造、工厂构造、`const` 构造、初始化列表？
 
-约束下传（父给子 `BoxConstraints`）、尺寸上传（子选尺寸）、父级定位。没有 CSS 的 float 和 margin 合并。
+```dart
+class Point {
+  final int x, y;
+
+  Point(this.x, this.y);               // 简写构造（自动赋值）
+  Point.origin() : x = 0, y = 0;       // 命名构造
+  const Point.constant(this.x, this.y); // const 构造：不能有 body，所有字段 final
+
+  factory Point.fromJson(Map<String, dynamic> json) {   // 工厂构造
+    return Point(json['x'] as int, json['y'] as int);
+  }
+}
+```
+
+- **命名构造**：`Point.origin()`，一个类可以有多个构造（Dart 不支持构造重载）；
+- **初始化列表**：`Foo(int a) : this.a = a;`，在构造函数体执行前给 final 字段赋值；
+- **`const` 构造**：所有字段都是 final、构造体内不能有语句；可以构造编译期常量实例，被规范化复用；
+- **`factory` 工厂构造**：不创建当前类实例、不能访问 `this`，可以返回子类实例、缓存对象，常用于单例、`fromJson`、不可变对象的复用；
+- 还有 `redirecting`（委托给另一个构造）：`Point.alongXAxis(int x) : this(x, 0);`
 
-#### 9. Row / Column / Expanded / Flexible 的区别？
+#### 6. `extends`、`implements`、`with`（mixin）有什么区别？
 
-`Expanded` = `Flexible(fit: tight)`，按 flex 分剩余空间；`Flexible` 允许子组件小于分配尺寸。
+Dart 是**单继承 + 接口 + mixin** 的语言：
 
-#### 10. ListView.builder 为什么比 Column 好？
+```dart
+class Animal { void eat() {} }          // 也是隐式接口
+abstract class Swimmer { void swim(); }  // 抽象类
 
-懒构建 + 视口回收，只建可见项——就是 web 里的虚拟滚动。
+mixin CanFly {                          // mixin
+  void fly() => print('fly');
+}
 
-#### 11. 状态管理怎么选？
+class Bird extends Animal with CanFly implements Swimmer {
+  @override
+  void swim() {}
+}
+```
 
-小项目 `setState` + `Provider`；中大型 Riverpod / Bloc（可测、可预测）。别为 demo 上重型方案。
+- `extends`：只能有一个父类，继承实现 + 代码；
+- `implements`：**只继承接口**（方法签名），必须实现全部具体方法；Dart 里任何类都可以作为接口被 `implements`；可以 implements 多个；
+- `with`：把 mixin 里的方法/字段混入当前类，用来复用代码；mixin 支持 `on` 约束（`mixin M on Animal` 表示只能混入 Animal 及其子类）。
+- 多个 mixin 的解析：**按 `with` 的顺序**，后面的覆盖前面的（线性化，类似 Ruby 的模块查找顺序）。
+- 对比 Java / TS：Java 用「单继承 + 多接口」，Dart 用「单继承 + 多接口 + mixin」解决代码复用问题；TS 的 mixin 是函数混入，Dart 有专门的 `mixin` 关键字。
 
-#### 12. FutureBuilder / StreamBuilder 是什么？
+#### 7. `Future`、`async`/`await` 是怎么工作的？和事件循环什么关系？
 
-把异步数据三态（waiting / data / error）渲染成 UI；`StreamBuilder` 用于多次推送。
+Dart 单线程：一个事件循环 + 一个微任务队列。同步代码 → 微任务 → 事件队列。
 
-#### 13. Future 和 Stream 的区别？
+```dart
+Future<void> load() async {
+  final data = await fetch();   // 挂起当前函数，让出事件循环
+  print(data);                  // 恢复后继续执行
+}
+```
 
-Future 单次结果（≈Promise）；Stream 多次事件（≈可订阅的异步序列）。
+- `Future` 表示「将来会有一个结果」（≈ Promise），`async` 函数返回 Future；
+- `await` 不会阻塞线程，它只是**把当前 async 函数挂起**，把控制权交回事件循环；完成后继续执行，后续代码被调度到微任务里；
+- 所以不是「异步 = 多线程」，这和 JS 的思路一样；
+- `Future` 状态：未完成 / 完成（值或错误）；`then`、`catchError`、`whenComplete`、`Future.wait`、`Future.any`；
+- 常见坑：`async` 函数里用 `forEach` 接异步回调，`await` 等不到——要用 `for...in` 或 `Future.wait([...])`。
 
-#### 14. async/await 与事件循环？
+#### 8. `Stream` 是什么？和 `Future` 有什么区别？
 
-Dart 单线程 + 事件循环（event loop + microtask 队列）；`await` 不阻塞 UI 线程。
+- `Future`：**一次**异步结果（≈ Promise）；
+- `Stream`：**多次**异步事件的序列（≈ 可订阅的异步迭代器）。
 
-#### 15. Isolate 是什么？
+```dart
+Stream<int> countStream() async* {
+  for (var i = 0; i < 3; i++) {
+    yield i;
+    await Future.delayed(const Duration(seconds: 1));
+  }
+}
 
-独立内存的并发单元，用于 CPU 密集任务；`compute()` 是简化封装。isolate 之间不共享可变对象。
+countStream().listen((v) => print(v));
+// 或者消费：await for (final v in countStream()) { ... }
+```
 
-#### 16. 热重载和热重启的区别？
+- 订阅：`listen(onData, onError, onDone)`；取消：`subscription.cancel()`；
+- 单订阅流（默认）vs 广播流（`StreamController.broadcast()`，可多个监听者）；
+- `StreamController`：手动 add / close；`async*` + `yield`：用生成器写法自动得到 Stream；
+- 操作符：`map` / `where` / `expand` / `debounce` 等（需要 rxdart 时）；
+- 典型场景：WebSocket 实时消息、输入事件、SSE、下载进度。
 
-热重载注入新代码、保留 State；热重启重建整棵树、丢状态；两者都不走 AOT。
+#### 9. Isolate 是什么？和线程有什么区别？什么时候用？
 
-#### 17. pubspec.yaml 干什么？
+- Dart 的并发单位。每个 Isolate 有**独立的堆内存**、自己的事件循环，互不共享对象；
+- 通信只能通过 `SendPort` / `ReceivePort` 传消息（消息会被复制，大块数据可用 `TransferableTypedData` 零拷贝）；
+- 因此不能直接共享可变状态，也就不需要锁，不会出现竞态；
+- 主 Isolate 负责 UI，**耗时计算（大 JSON 解析、加解密、图片处理）要放到别的 Isolate**，否则 UI 卡顿；用 `Isolate.run()`（Dart 3）或 `compute()`（Flutter 封装，要求参数和函数可被序列化）；
+- 和线程的对比：线程共享内存需要同步；Isolate 内存隔离、消息传递。
+- 注意：`compute` 的回调顶层函数不能带闭包状态；传不了 `BuildContext` / 自定义闭包。
 
-依赖、资源、版本约束；`flutter pub get` ≈ `npm install`。
+#### 10. `==` 和 `identical()` 有什么区别？为什么重写 `==` 必须同时重写 `hashCode`？
 
-#### 18. Platform Channel 是什么？
+- `identical(a, b)`：判断是不是**同一个对象实例**（同一引用），相当于比较指针；
+- `==`：默认行为就是 `identical`，但可以重写来做「值相等」的比较；
+- `const` 对象会被规范化：`const Point(1,2)` 和另一个 `const Point(1,2)` 是同一个实例（`identical == true`），所以可以放心用作 `switch` 的值 / Map 的 key。
 
-Dart 与原生（Java/Kotlin/ObjC）通信的通道，MethodChannel / EventChannel。
+```dart
+class Point {
+  final int x, y;
+  const Point(this.x, this.y);
 
-#### 19. 路由怎么做？
+  @override
+  bool operator ==(Object other) =>
+      other is Point && other.x == x && other.y == y;
 
-`Navigator.push` 传页面；复杂场景用 `go_router`（Web URL、深链）。
+  @override
+  int get hashCode => Object.hash(x, y);
+}
+```
 
-#### 20. 主题怎么管？
+为什么必须一起重写：`HashMap` / `HashSet` 是**先用 hashCode 找桶、再用 == 比较**。只重写 `==` 不重写 `hashCode` 会导致两个「相等」的对象 hashCode 不同，Set 里出现重复、Map 里查不到。
 
-`ThemeData` / Material 3，`Theme.of(context)` 取；颜色与字体集中管理。
+规则：`a == a` 为 true；a == b 则 b == a；`hashCode` 一致。可变对象不要作为 Map 的 key（改了字段之后哈希就变了）。
 
-#### 21. 国际化怎么做？
+### Flutter（20 题）
 
-`flutter_localizations` + `intl` + `l10n.yaml`，`AppLocalizations.of(context)`。
+#### 11. Flutter 是什么？为什么性能好？和 React Native / 原生 App 有什么区别？
 
-#### 22. 图片加载怎么做？
+Flutter 是 Google 的跨平台 UI 框架，一套 Dart 代码跑 Android、iOS、Web、桌面。
 
-`Image.network` 自带缓存；生产用 `cached_network_image`；注意内存与解码尺寸。
+- **自绘引擎**：Flutter 不用平台原生控件，而是用 Skia（现在逐步换成 Impeller）直接画到画布上。同一份代码在不同平台长得完全一样；
+- **Release 走 AOT**：Dart 编译成 ARM/x64 机器码，启动快；
+- **没有 JS Bridge**：React Native 是 JS 写逻辑、通过 bridge 调用原生控件，每次通信要跨线程序列化；Flutter 的 UI 都是 Dart 自己画的，只有调用平台能力（相机、蓝牙）时才走 Platform Channel；
+- **渲染管线**：Widget → Element → RenderObject → 布局 → 绘制 → 合成，由引擎每帧驱动。
 
-#### 23. 性能怎么优化？
+区别对比：
 
-多用 `const`、`RepaintBoundary` 切重绘、`build` 里别做重活、列表用 builder、用 DevTools Timeline 找掉帧。
+| | Flutter | React Native | 原生 |
+| --- | --- | --- | --- |
+| UI 渲染 | 自绘（Skia/Impeller） | 原生控件 | 原生控件 |
+| 语言 | Dart | JS/TS | Kotlin/Swift |
+| 性能 | 接近原生 | 中等 | 最好 |
+| 包体积 | 偏大（带引擎） | 小 | 小 |
 
-#### 24. 手势怎么处理？
+缺点：包体积比原生大（release 十几 MB 起步）；部分平台特定控件要自己适配；Web 上首屏要加载 CanvasKit / wasm。
 
-`GestureDetector`（原始）、`InkWell`（带水波纹）；注意手势竞技。
+#### 12. Flutter 的三棵树是什么？
 
-#### 25. 动画怎么做？
+- **Widget**：UI 的**不可变配置**（≈ React 的 JSX/虚拟 DOM）。`build()` 每次返回新的 Widget 描述，重建非常便宜；
+- **Element**：Widget 在树上的实例，持有 State 和 BuildContext，负责管理生命周期和更新（≈ React 的 Fiber）。Widget 变了，Element 通过 `canUpdate` 判断是复用、更新还是重建；
+- **RenderObject**：真正负责**布局和绘制**（≈ DOM + 布局引擎）。只有需要重新 layout / paint 的部分才会动。
 
-隐式动画（`AnimatedContainer` 等）够用；需要精确控制用 `AnimationController + Tween`。
+关系：`Widget → Element → RenderObject`。
 
-#### 26. 表单校验？
+`setState` 其实是把 Element 标脏（`markNeedsBuild`），下一帧重建对应的 Widget，diff 之后只更新必要的 RenderObject——所以「Widget 很多」并不等于「性能差」。
 
-`Form` + `TextFormField` + `validator`，用 `GlobalKey<FormState>` 触发校验。
+#### 13. `StatelessWidget` 和 `StatefulWidget` 有什么区别？`State` 的生命周期是什么？
 
-#### 27. 网络请求？
+- **StatelessWidget**：无状态，数据来自构造参数 / 父组件 / InheritedWidget；没有 `setState`；
+- **StatefulWidget**：不可变的 Widget，状态放在独立的 `State` 对象里；`setState` 触发重建。
 
-`http` 够用，`dio` 带拦截器/超时/重试；JSON 模型用 `json_serializable` / `freezed` 生成（≈TS 类型 + zod）。
+`State` 生命周期：
 
-#### 28. 错误处理？
+`createState()` → `initState()` → `didChangeDependencies()` → `build()` → `didUpdateWidget()`（父级重建、传入新 Widget 时）→ `deactivate()`（从树里移除时）→ `dispose()`。
 
-边界 `try/catch`、统一错误对象、`FlutterError.onError` 上报；UI 必须有失败态。
+- `initState()`：只调用一次，适合初始化 controller、发起第一个 Future（**不能**在这里用 `Theme.of(context)` 等依赖）；
+- `didChangeDependencies()`：依赖的 `InheritedWidget`（如 Theme、MediaQuery）变化时调用，**这是用 context 读取依赖的安全位置**；
+- `didUpdateWidget()`：父组件重建导致 Widget 更新时；比较新旧 Widget 决定是否要重算；
+- `dispose()`：释放 controller、timer、subscription，**否则内存泄漏**。
 
-#### 29. 怎么测试？
+#### 14. `setState` 的原理？为什么不能在 `build` 里调用？异步回调里为什么要判断 `mounted`？
 
-`test`（单测）、`flutter_test`（Widget 测试）、`integration_test`（端到端）。
+- `setState(fn)` 先执行 `fn()` 修改状态，然后把对应的 Element 标记为 dirty（`markNeedsBuild`），**不会立即重建**，而是等下一帧统一处理；
+- 在 `build` 里调用 `setState` → 又会标记需要重建 → 循环，会报错 `setState() or markNeedsBuild() called during build`；
+- 不要在 `setState` 的闭包里面写 `await`：异步完成时闭包已经返回了。正确做法是先把异步做完，再 `setState` 更新结果；
+- 异步之后 State 可能已经 dispose（页面被 pop、widget 被移除）：调用 `setState` 会报错，用 context 也可能访问已卸载的树 → 用 `if (!mounted) return;` 检查（`context.mounted` 也可以）。
 
-#### 30. 怎么打包？
+```dart
+Future<void> load() async {
+  final data = await api.fetch();
+  if (!mounted) return;
+  setState(() => _data = data);
+}
+```
 
-`flutter build apk/ipa`，签名走 keystore / 证书；也能 `flutter build web`。
+#### 15. `BuildContext` 是什么？为什么每个 `build` 方法都有一个 `context`？
 
----
-## Python / Django 八股（辅，12 题）
+`BuildContext` 本质上是 **Element 的句柄**，代表当前 Widget 在树中的位置。
 
-#### 1. 列表推导和生成器的区别？
+- 通过 `context` 可以**向上查找**树上的祖先：`Theme.of(context)`、`MediaQuery.of(context)`、`Navigator.of(context)`、`Provider.of(context)`；
+- 位置不同，查到的祖先也不同（作用域）；
+- `BuildContext` 绑定在 Element 上，Element 被卸载后 context 就失效；
+- 所以在 `initState` 里不能读 `Theme.of(context)`（依赖还没建立），要放到 `didChangeDependencies` 或 `build`；
+- 跨 `await` 之后使用 context 前要检查 `context.mounted` / `mounted`。
 
-推导立即生成列表；生成器 `yield` 惰性求值、省内存。
+#### 16. `Key` 有什么用？`ValueKey`、`UniqueKey`、`GlobalKey` 有什么区别？
 
-#### 2. `*args` / `**kwargs` 是什么？
+Key 是 Widget 的**身份标识**。同位置、同类型的 Widget 对比时，Dart 靠 Key 判断是「同一个 Widget 的更新」还是「旧的销毁、新建一个」——`Key` 相同才会复用对应的 Element（以及 Element 里的 State）。
 
-任意位置参数元组 / 关键字参数字典，常与默认参数配合做转发。
+典型场景：列表增删 / 重排时，如果子项有状态（输入框、动画），必须给每项一个稳定的 Key，否则状态会「错位」。
 
-#### 3. 装饰器是什么？
+- `ValueKey(value)`：根据值判断相等，最常用于列表 `ValueKey(item.id)`；
+- `ObjectKey(obj)`：用对象身份作 key；
+- `UniqueKey()`：每次构建都是新的，等于告诉框架每次都重新创建（一般用于强制重建）；
+- `GlobalKey`：**全局唯一**，可以跨树移动 Element 并保留 State，还能通过 `currentState` / `currentContext` 访问它的状态（如 `GlobalKey<FormState>`、`GlobalKey<NavigatorState>`）。它的成本较高，不要滥用。
 
-接收函数返回函数的高阶函数；`@login_required`、`@app.route` 都是它。
+#### 17. Flutter 的布局模型是什么？「约束下传、尺寸上送」怎么理解？
 
-#### 4. 浅拷贝和深拷贝？
+Flutter 的布局规则只有三条：
 
-`copy.copy` 复制一层；`deepcopy` 递归复制，注意循环引用。
+1. **约束下传**：父组件把 `BoxConstraints`（minWidth / maxWidth / minHeight / maxHeight）传给子组件；
+2. **尺寸上送**：子组件在约束范围内决定自己的大小，并告诉父组件；
+3. **父组件决定位置**：子组件不知道自己在哪，父组件负责摆放。
 
-#### 5. GIL 是什么？
+所以不能用 CSS 那种「子组件设置绝对位置 / margin 自动塌陷」的思路来理解；定位要用 `Align`、`Stack` + `Positioned` 等。
 
-同一时刻只有一个线程执行字节码；CPU 密集用多进程（`multiprocessing`），IO 密集用线程/异步。
+常见报错：`Column` 里直接放 `ListView` / `Expanded` 外的大列表，纵向约束是无限的（unbounded height），就会报 `RenderFlex children have non-zero flex but incoming height constraints are unbounded`——需要 `Expanded` / `SizedBox(height: ...)` 限制高度。
 
-#### 6. with 语句的作用？
+#### 18. `Row`、`Column`、`Expanded`、`Flexible` 有什么区别？
 
-上下文管理器（`__enter__` / `__exit__`），保证资源释放，等价 try/finally。
+- `Row` / `Column` 都是 `Flex`：主轴 mainAxis 分别是水平 / 垂直，交叉轴是另一方向；
+- `mainAxisAlignment` 管主轴对齐（start/center/end/spaceBetween/spaceAround/spaceEvenly），`crossAxisAlignment` 管交叉轴对齐，`mainAxisSize` 决定是否占满主轴；
+- `Expanded` 是 `Flexible(fit: FlexFit.tight)`：**强制**填满分配到的剩余空间；
+- `Flexible` 的 fit 是 loose：可以小于分配的空间；
+- `flex` 是**按比例分配剩余空间**，不是绝对宽高；
+- 子组件超出会 overflow：文本用 `Expanded` + `Text(overflow: TextOverflow.ellipsis)`，多个可换行用 `Wrap`；
+- `Spacer()` 本质是一个 Expanded 占位；
+- `Expanded` 只能用在 `Row`/`Column`/`Flex` 里。
 
-#### 7. 类型注解有什么用？
+#### 19. `ListView.builder` 为什么比 `Column` 好？和 `SingleChildScrollView` 有什么区别？
 
-可读性 + IDE / mypy 静态检查；运行时不强制。
+- `Column` + `SingleChildScrollView`：**一次性构建所有子项**，长列表会有大量 Widget 和 RenderObject，卡顿、内存高；
+- `ListView.builder`：懒构建，只创建**可视区域附近**的项，滑出屏幕的会被回收，适合长列表；
+- 常用参数：`itemBuilder`、`itemCount`、`itemExtent`（固定项高时提供可明显提升滚动性能）、`prototypeItem`、`separatorBuilder`（`ListView.separated`）；
+- 短列表（十几项）用 `Column` 更简单；
+- 不要 `ListView` 套 `ListView` 同方向，会出问题；
+- 长列表顶部/底部加 `SliverList` 系列时用 `CustomScrollView`。
 
-#### 8. 异常处理原则？
+#### 20. Flutter 的状态管理怎么选？`setState`、`Provider`、`Riverpod`、`Bloc` 有什么区别？
 
-只捕具体异常，别裸 `except`；`else` / `finally` 的用途说清楚。
+- `setState`：只适合页面内部、小范围的状态（输入、开关、局部 loading）；
+- `Provider`：基于 `InheritedWidget`，用 `ChangeNotifier` + `context.watch()`；轻量，适合中小项目；
+- `Riverpod`：Provider 的重做版，**不依赖 BuildContext**、编译期安全、支持异步数据（`AsyncValue`）、Provider 可组合、方便测试；目前社区主流推荐；
+- `Bloc`：事件驱动 + 状态流（`event → state`），约束强、可预测、方便测试；适合大团队 / 复杂业务，样板代码多一些；
+- GetX 这类全家桶 API 简单但耦合重，大项目一般不用。
 
-#### 9. Django 的请求流程？
+原则：**状态放在需要它的最近公共祖先**，不是越全局越好；能从 props 传的就不必进全局 store；页面级状态用 `setState` 往往就够了。
 
-`urls.py` 路由 → `views.py` 处理 → `models.py` 取数 → 模板/序列化返回（MTV）。
+#### 21. `FutureBuilder` 和 `StreamBuilder` 是干什么的？使用有什么坑？
 
-#### 10. ORM 常见操作与 N+1？
+- 把异步数据的三态（`waiting` / `done` + `hasData` 或 `hasError`）映射成 UI；
+- `FutureBuilder(future: ..., builder: (context, snapshot) {...})`；
+- `StreamBuilder` 用于持续推送的数据（WebSocket、输入框输入、定时更新）。
 
-`filter` / `exclude` / `annotate` / `values`；外键用 `select_related`（JOIN），多对多用 `prefetch_related`（两次查询再拼装）。
+**最大坑：`future` 不要在 `build` 里直接写 `FutureBuilder(future: fetch())`**——每次重建都会重新发起请求。应该放在 `initState` / 字段里只创建一次：
 
-#### 11. migrations 是什么？
+```dart
+late Future<Post> _future;
+@override
+void initState() {
+  super.initState();
+  _future = api.fetchPost();
+}
+```
 
-模型到表结构的版本化迁移：`makemigrations` 生成、`migrate` 执行。
+- `snapshot.hasError` 要处理；加载中显示 `CircularProgressIndicator`；
+- `StreamBuilder` 的 `stream` 同理不要在 build 里新建；
+- 复杂页面建议自己用状态对象管理（loading / data / error），而不是全靠 FutureBuilder。
 
-#### 12. 怎么三步出接口？
+#### 22. Flutter 里的路由怎么做？`Navigator`、命名路由、`go_router` 有什么区别？
 
-`serializer` + `ViewSet` + `router` → `/api/xxx/` 全套 CRUD；或 `APIView` 手写。
+- **`Navigator`（1.0）**：`Navigator.push(context, MaterialPageRoute(builder: (_) => DetailPage()))`，`pop` 返回；最基础；
+- **命名路由**：`routes: {'/': ..., '/detail': ...}`；传参用 `arguments`，类型不安全；
+- **Navigator 2.0**（Router / RouteInformationParser / RouterDelegate）：声明式、支持 URL / Deep Link / Web 地址栏，但代码复杂；
+- **`go_router`**：官方推荐，声明式路由：路径参数（`/posts/:slug`）、嵌套路由、重定向（登录鉴权）、深链接、Web 地址栏同步；`context.go('/x')`（替换栈）、`context.push('/x')`（压栈）；
+- 返回数据：`Navigator.pop(context, result)`，调用方 `await Navigator.push(...)` 拿到结果。
 
-## 八、SQL 八股（辅，8 题）
+#### 23. Platform Channel 是什么？Dart 怎么和原生代码通信？
 
-#### 1. 四种 JOIN？
+Flutter 的运行逻辑在 Dart 线程，平台能力（相机、蓝牙、Toast、原生 SDK）在 Android/iOS 侧。两者通过 Platform Channel 通信，**消息编码成二进制在 Dart ↔ 原生之间传递**。
 
-INNER / LEFT / RIGHT / FULL；`LEFT JOIN` 保留左表全量，未匹配为 NULL。
+三类通道：
 
-#### 2. SQL 的执行顺序？
+| 通道 | 用途 |
+| --- | --- |
+| `MethodChannel` | 调原生方法，拿到返回值 / 异常（最常用） |
+| `EventChannel` | 原生持续往 Dart 推送事件流（如电量、传感器） |
+| `BasicMessageChannel` | 双向消息，可自定义编解码 |
 
-FROM → ON → JOIN → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT。
+```dart
+const channel = MethodChannel('com.example/battery');
+final level = await channel.invokeMethod<int>('getBatteryLevel');
+```
 
-#### 3. 索引为什么会失效？
+原生侧：Android 用 `MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.example/battery").setMethodCallHandler { call, result -> ... }`；iOS 用 `FlutterMethodChannel`。
 
-列上套函数/表达式、前缀 `%` 模糊查询、隐式类型转换、低区分度列。
+注意：调用发生在平台主线程；大数据别走 MethodChannel；插件（package）就是封装好的 Channel；Web 上 Channel 不存在，需要用 JS interop / 平台判断。
 
-#### 4. 事务与隔离级别？
+#### 24. Flutter 里图片是怎么加载和缓存的？要注意什么？
 
-读未提交 / 读已提交 / 可重复读 / 串行化；对应脏读、不可重复读、幻读。
+- 常用：`Image.network(url)`、`Image.asset('assets/x.png')`、`Image.memory(...)`；
+- 参数：`fit`（BoxFit.cover / contain）、`width` / `height`、`errorBuilder`、`loadingBuilder`；
+- 缓存：`Image.network` 内部用 Flutter 的 `ImageCache`（内存 LRU，默认上限 1000 张 / 100MB，可以调）；**没有磁盘缓存**，要磁盘缓存用 `cached_network_image` 这类包；
+- 大图解码占内存，用 `cacheWidth` / `cacheHeight` 让解码时就缩放到显示尺寸；
+- `precacheImage(provider, context)` 可以提前预加载；
+- 资源要按 `2.0x/`、`3.0x/` 目录准备，Flutter 自动按屏幕像素比选；
+- `FadeInImage` 做占位图；圆角用 `ClipRRect`。
 
-#### 5. 死锁怎么产生？
+#### 25. GestureDetector 和 InkWell 有什么区别？手势冲突怎么处理？
 
-多事务循环等待资源；对策：固定加锁顺序、缩短事务、`SELECT ... FOR UPDATE NOWAIT`。
+- `GestureDetector`：包装手势识别（`onTap`、`onDoubleTap`、`onLongPress`、`onPan`、`onScale`），没有视觉反馈；
+- `InkWell` / `InkResponse`：Material 风格的水波纹点击（要有 `Material` 祖先）；
+- 手势冲突：多个识别器同时竞争时，由 **GestureArena（手势竞技场）** 决定谁赢——通常子组件优先、命中的优先；
+- 常见处理：
+  - 透明区域点不到：`GestureDetector(behavior: HitTestBehavior.opaque)`；
+  - 需要原始指针事件（不参与竞争）：用 `Listener`；
+  - 滚动嵌套：`NotificationListener`、`physics: NeverScrollableScrollPhysics()`；
+  - 列表项滑动删除用 `Dismissible`；
+  - 自定义手势用 `RawGestureDetector` + 自定义 `GestureRecognizer`。
 
-#### 6. 分页怎么写？
+#### 26. Flutter 的动画怎么实现？隐式动画和显式动画有什么区别？
 
-`LIMIT ? OFFSET ?`；SQL Server 用 `OFFSET ? ROWS FETCH NEXT ? ROWS ONLY` 或 `TOP`。深分页换成游标（`WHERE id > ?`）。
+- **隐式动画**：`AnimatedContainer`、`AnimatedOpacity`、`AnimatedPadding`、`AnimatedPositioned`、`TweenAnimationBuilder`——改属性值就自动从旧值补间到新值，最省事；`AnimatedSwitcher` 做子组件切换动画；
+- **显式动画**：`AnimationController` + `Tween` + `AnimatedBuilder`，可以控制 `forward()` / `reverse()` / `repeat()` / `addListener`；
+- `AnimationController` 需要 `vsync`：State 混入 `SingleTickerProviderStateMixin`（多个动画用 `TickerProviderStateMixin`）；
+- `CurvedAnimation(parent: controller, curve: Curves.easeOut)` 控制缓动；
+- 必须 `dispose()`，否则泄漏 Ticker；
+- 组合动画用 `Interval` / `TweenSequence`；
+- 性能：动画放在 `RepaintBoundary` 里，避免带动整棵树重绘。
 
-#### 7. 慢查询怎么查？
+#### 27. Flutter 表单和输入怎么做校验？
 
-看执行计划（EXPLAIN / SSMS 执行计划）→ 补索引 / 改写子查询 / 减少回表 / 分页游标化。
+```dart
+final _formKey = GlobalKey<FormState>();
 
----
+Form(
+  key: _formKey,
+  child: TextFormField(
+    validator: (v) => (v == null || v.isEmpty) ? '请输入' : null,
+    decoration: const InputDecoration(labelText: '用户名'),
+  ),
+)
+// 提交时
+if (_formKey.currentState!.validate()) { ... }
+```
 
+- `TextField` 是基础输入框；`TextFormField` 额外支持 `validator`，配合 `Form` 一起用；
+- 表单校验：`FormState.validate()` 会触发所有 `TextFormField` 的 validator，返回 bool；
+- `TextEditingController` 控制文本内容（初始值、取值），**记得 dispose**；
+- `FocusNode` 控制焦点；
+- 键盘：`keyboardType`、`textInputAction`、`inputFormatters`（如 `FilteringTextInputFormatter.digitsOnly` 只输入数字）；
+- `autovalidateMode` 控制实时校验时机。
+
+#### 28. Flutter 怎么做网络请求？`http` 和 `dio` 有什么区别？
+
+- `http` 包：轻量基础（`get` / `post`），够用但当项目复杂时拦截器、超时、取消要自己封；
+- `dio`：功能全——**拦截器**（统一加 token、日志、错误处理）、连接/接收超时、取消（`CancelToken`）、上传进度、FormData、全局配置 `BaseOptions`；
+- 典型封装：`Dio(BaseOptions(baseUrl: ..., connectTimeout: ...))` + `InterceptorsWrapper`；
+- JSON 解析：`jsonDecode` 得到 `Map`，手动写成模型类；或用 `json_serializable` + `build_runner` 生成 `fromJson` / `toJson`，复杂模型可用 `freezed`；
+- 错误要分层处理：网络错误 / 超时 / HTTP 非 2xx / 业务错误码；
+- UI 需要 loading / error / empty 三态；
+- 放 Repository / Service 层，配合状态管理（Riverpod `AsyncNotifier`、Bloc 等）。
+
+#### 29. Flutter 性能优化一般从哪些方面入手？
+
+1. **减少不必要的 rebuild**：多用 `const` 构造函数、把不变的子树拆成独立 Widget；用 `ValueListenableBuilder` / `select` 缩小依赖范围；
+2. **build 里别干重活**：不要在 `build` 里做网络请求、排序、正则、创建对象；放到 `initState` 或缓存起来；
+3. **列表**：用 `ListView.builder`，固定高度给 `itemExtent`；滚动项用 `RepaintBoundary`；不要 `shrinkWrap: true` + `NeverScrollableScrollPhysics` 嵌套；
+4. **重绘**：`RepaintBoundary` 隔离动画/频繁变化区域；`CustomPainter.shouldRepaint` 写对；
+5. **图片**：`cacheWidth` / `cacheHeight`、缩略图、`gaplessPlayback`；
+6. **计算密集**：放到 Isolate / `compute()`；
+7. **测量**：DevTools 的 Performance Overlay、Timeline、frame chart、Memory、`flutter run --profile`；不要用 debug 模式判断性能；`flutter build apk --analyze-size` 看包体积组成。
+
+#### 30. Flutter 怎么测试？怎么打包发布？
+
+**测试**：
+
+- 单元测试：`test` 包，`test('xxx', () { expect(...); })`；依赖用 `mocktail` / `mockito` mock；
+- Widget 测试：`flutter_test`，`testWidgets('xxx', (tester) async { await tester.pumpWidget(MyApp()); await tester.enterText(find.byType(TextField), 'x'); await tester.tap(find.text('提交')); await tester.pumpAndSettle(); expect(find.text('成功'), findsOneWidget); })`；
+- 集成测试：`integration_test`，跑在真机 / 模拟器上，模拟完整用户流程；
+- `find.byType` / `find.byKey` / `find.text` 定位元素，`pump()` 推进一帧。
+
+**打包**：
+
+- Android：`flutter build apk`（`--release`），上架用 `flutter build appbundle`；签名配置 `android/key.properties` + `build.gradle`；
+- iOS：`flutter build ipa`，需要 Xcode、签名证书和描述文件；
+- Web：`flutter build web`（可选 `--wasm`），渲染器 CanvasKit / skwasm；
+- 版本号在 `pubspec.yaml` 的 `version: 1.0.0+1`（版本名 + 版本号）；
+- 发布前开混淆：`flutter build --obfuscate --split-debug-info=build/symbols`；`--split-per-abi` 减小 APK 体积。
