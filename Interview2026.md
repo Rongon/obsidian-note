@@ -3379,6 +3379,85 @@ React 使用依赖数组来**跳过不必要的副作用执行**，避免性能�
 
 核心区别：
 
+`useMemo` 和 `useCallback` 都是 React 的性能优化 Hook，核心作用都是**缓存**，避免组件每次重新渲染时做无意义的计算或创建新引用。
+
+两者的核心区别在于**缓存的内容不同**：
+
+- **`useMemo`** 缓存的是函数的**返回值（计算结果）**。
+    
+- **`useCallback`** 缓存的是**函数本身（函数引用）**。
+
+本质上，`useCallback(fn, deps)` 等价于 `useMemo(() => fn, deps)`。
+
+---
+**核心对比**
+
+| **特性**   | **useMemo**   | **useCallback** |
+| -------- | ------------- | --------------- |
+| **缓存目标** | 计算结果（值/对象/数组） | 函数引用            |
+| **返回值**  | 回调函数执行后的结果    | 传入的回调函数本身       |
+| **常见场景** | 昂贵计算、派生数据     | 传给子组件的事件回调      |
+
+---
+**代码示例**
+
+1. `useMemo`：避免重复计算或保持引用稳定
+
+当 `count` 变化时，如果 `list` 没变，`filteredList` 不会重新过滤计算。
+```ts
+import { useMemo } from 'react';
+
+interface ListItem {
+  id: string | number;
+  active: boolean;
+}
+
+interface Props {
+  list: ListItem[];
+}
+
+export function ListView({ list }: Props) {
+  // 自动推导 filteredList 为 ListItem[]
+  const filteredList = useMemo(() => {
+    return list.filter((item) => item.active);
+  }, [list]);
+
+  return <div>激活数量：{filteredList.length}</div>;
+}
+```
+
+2. `useCallback`：避免子组件不必要的重渲染
+
+在 React 中，父组件每次渲染都会重新创建函数。如果把函数传给被 `React.memo` 包裹的子组件，用 `useCallback` 可以保持函数引用不变，从而跳过子组件渲染。
+```ts
+import { memo, useCallback, useState } from 'react';
+
+interface ExpensiveChildProps {
+  onClick: () => void;
+}
+
+const ExpensiveChild = memo(function ExpensiveChild({ onClick }: ExpensiveChildProps) {
+  return <button onClick={onClick}>点击子组件</button>;
+});
+
+export function Parent() {
+  const [count, setCount] = useState<number>(0);
+
+  // 自动推导 handleClick 为 () => void
+  const handleClick = useCallback(() => {
+    console.log('Clicked:', count);
+    setCount((prev) => prev + 1);
+  }, [count]);
+
+  return <ExpensiveChild onClick={handleClick} />;
+}
+```
+---
+### 使用建议
+
+- **不要滥用**：缓存本身也有内存和依赖项对比的开销。简单的计算或普通原生 DOM 元素（如 `<button onClick={...}>`）通常不需要使用它们。
+    
+- **配合 `React.memo`**：单独用 `useCallback` 往往没有优化效果，通常需要配合 `React.memo` 包裹的子组件，或者作为 `useEffect` 的依赖项时才有意义。
 
 ---
 #### 如何自定义 Hooks？

@@ -63,8 +63,7 @@
               "title": "MCP"
             }
           }
-        ],
-        "currentTab": 3
+        ]
       }
     ],
     "direction": "vertical"
@@ -128,7 +127,7 @@
             "state": {
               "type": "outline",
               "state": {
-                "file": "MCP.md",
+                "file": "Interview2026.md",
                 "followCursor": false,
                 "showSearch": true,
                 "searchQuery": ""
@@ -244,9 +243,10 @@
       "obsidian-git:Open Git source control": false
     }
   },
-  "active": "772ec373c92781d1",
+  "active": "c8962521f7c6699a",
   "lastOpenFiles": [
     "Blog.md",
+    "MCP.md",
     "Interview2026.md",
     "WorkExperience.md",
     "Express.md",
@@ -291,7 +291,6 @@
     "20261103174152136.png",
     "20261102203359613.png",
     "20261102203339407.png",
-    "Pnpm.md",
     "未命名.canvas"
   ]
 }
