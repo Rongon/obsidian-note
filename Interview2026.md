@@ -5062,6 +5062,7 @@ useEffect(() => {
         
     - 新项目、追求开发效率和性能。
 
+---
 # Node / Express / SQL / Flutter（63 题）
 
 ## Node.js（15 题）
@@ -5087,6 +5088,7 @@ Node 的事件循环由 libuv 驱动，一轮（tick）固定走六个阶段，�
 
 和浏览器的区别：浏览器是「宏任务 → 微任务 → 渲染」循环；Node 没有渲染步骤，只有这六个阶段，多线程能力也靠 libuv 线程池而不是 JS 多线程。
 
+---
 #### 2. `setImmediate`、`setTimeout(0)`、`process.nextTick`、`Promise.then` 的执行顺序？
 
 两种场景，答案相反——这是最高频的坑：
@@ -5105,6 +5107,7 @@ nextTick → Promise → setImmediate → setTimeout(0)
 
 `nextTick` 和 `Promise` 两种场景下都稳定在前，且 `nextTick` 永远先于 `Promise`。
 
+---
 #### 3. `process.nextTick` 和 `Promise.then` 谁先？为什么会有两个队列？
 
 `nextTick` 先。
@@ -5118,6 +5121,7 @@ Node 里有两个独立队列：
 
 风险：`nextTick` 里递归调 `nextTick` 会**饿死事件循环**——内部队列永远清不完，I/O 拿不到执行机会（用 `setImmediate` 才会退让）。文档明确说「用 `setImmediate` 代替递归 `nextTick`」。
 
+---
 #### 4. `require` 和 `import` 的本质区别？
 
 | 维度 | `require`（CJS） | `import`（ESM） |
@@ -5130,6 +5134,7 @@ Node 里有两个独立队列：
 
 一句话：`require` 是「执行到才加载」，`import` 是「先分析完再执行」。
 
+---
 #### 5. ESM 里没有 `__dirname` / `__filename` / `require`，怎么替代？
 
 因为它们来自 CJS 的模块包装函数，ESM 没有那层包装。
@@ -5146,6 +5151,7 @@ const __dirname = dirname(__filename)
 
 另外读 JSON 也不能 `require` 了：要么 `fs.readFileSync` 手动 `JSON.parse`，要么用 `with { type: 'json' }` 导入断言。
 
+---
 #### 6. 循环依赖会发生什么？CJS 和 ESM 有什么不同？
 
 **CJS**：A → B → A 时，B 拿到的 A 是**还没执行完的 exports 对象**，可能是 `{}` 或只有部分属性 → 运行时 `undefined` 报错。
@@ -5156,6 +5162,7 @@ const __dirname = dirname(__filename)
 
 工程做法：不要在模块顶层互相调用，把依赖注入或延迟到函数内部使用。
 
+---
 #### 7. 为什么需要 Buffer？它和 `Uint8Array` 是什么关系？
 
 JS 字符串是 UTF-16，处理不了原始字节；而 Node 要读写文件、走 TCP、处理图片音视频，全是二进制。
@@ -5168,6 +5175,7 @@ Buffer 是 Node 的二进制容器：
 
 常用：`Buffer.from('abc')`、`buf.toString('utf8')`、`Buffer.alloc(10)`（清零）vs `Buffer.allocUnsafe(10)`（不清零、更快，但可能读到脏数据）。
 
+---
 #### 8. Stream 有哪四种？为什么用它？
 
 四种：
@@ -5179,6 +5187,7 @@ Buffer 是 Node 的二进制容器：
 
 为什么用：**不把整个数据读进内存**。1GB 的文件用 `readFile` 会直接 OOM，用 Stream 只占几十 KB 缓冲区，还能边读边处理（首字节延迟低）。
 
+---
 #### 9. 什么是背压（backpressure）？怎么处理？
 
 背压 = 生产速度 > 消费速度时的流量控制。
@@ -5197,6 +5206,7 @@ if (!res.write(chunk)) {
 
 不处理背压的后果：内存暴涨，最终 OOM。
 
+---
 #### 10. `process.env` 用来干什么？有什么安全注意点？
 
 读环境变量，是 12-Factor App 的标准做法——**配置与代码分离**，同一份镜像可以在不同环境跑。
@@ -5209,6 +5219,7 @@ if (!res.write(chunk)) {
 - 前端项目只有 `VITE_` / `NEXT_PUBLIC_` 前缀的变量会被打进客户端 bundle，其余**绝不能加前缀**（加了就等于公开）；
 - 值都是**字符串**，`process.env.PORT` 拿到的是 `"3000"` 不是 `3000`。
 
+---
 #### 11. `process.argv` 是什么？
 
 命令行参数数组：`argv[0]` 是 node 可执行文件路径，`argv[1]` 是脚本路径，`argv[2]` 起才是用户参数。
@@ -5217,6 +5228,7 @@ if (!res.write(chunk)) {
 
 但不要手写解析——用 `commander` / `yargs`。手写要处理 `--flag=value`、`--flag value`、短选项合并、默认值、`--help`，很容易出 bug。
 
+---
 #### 12. `process.exit()` 有什么坑？
 
 它是**同步强制退出**，立刻终止，不等异步 I/O 完成：
@@ -5228,6 +5240,7 @@ if (!res.write(chunk)) {
 
 只在「必须立刻停」时用 `process.exit()`：启动参数错误、连不上数据库这类场景。
 
+---
 #### 13. `require('xxx')` 的完整查找顺序？
 
 1. **内置模块**（`fs`、`path`、`node:xxx`）→ 直接返回，不查 `node_modules`
@@ -5238,6 +5251,7 @@ if (!res.write(chunk)) {
 
 补充：如果 `x` 是个目录，先读它的 `package.json`，没有就找 `index.js`。
 
+---
 #### 14. `package.json` 里 `main` / `module` / `exports` 分别给谁用？
 
 - `main`：**CJS 入口**，`require()` 和旧版 Node 读它
@@ -5248,6 +5262,7 @@ if (!res.write(chunk)) {
 
 优先级：`exports` > `module` > `main`。
 
+---
 #### 15. `require` 有缓存吗？什么时候需要清？
 
 有，`require.cache`，key 是**解析后的绝对路径**（不是 `'./x'` 这个字符串）。
@@ -5262,6 +5277,7 @@ delete require.cache[require.resolve('./config')]
 
 注意：只清这一个不会清它依赖的子模块，要递归清。
 
+---
 ## Express（10 题）
 
 #### 1. 中间件的「洋葱模型」怎么走？
@@ -5288,6 +5304,7 @@ app.use((req, res, next) => {
 
 关键：`next()` 不是「结束」，是「交给下一个」；`next()` 之后还能写代码。
 
+---
 #### 2. `next()`、`next('route')`、`next(err)` 有什么区别？
 
 - `next()`：进入下一个中间件或路由
@@ -5296,6 +5313,7 @@ app.use((req, res, next) => {
 
 错误会沿注册顺序往上找最近的错误处理器；一个都没有就用 Express 默认错误处理器（开发环境返回堆栈，生产环境返回 `Internal Server Error`）。
 
+---
 #### 3. 错误中间件为什么必须写 4 个参数？
 
 Express 靠 `fn.length === 4` 来识别错误处理器：
@@ -5310,6 +5328,7 @@ app.use((err, req, res, next) => { /* ... */ })
 
 另外它必须放在所有路由和普通中间件**之后**。
 
+---
 #### 4. Express 5 和 4 最大的差别是什么？
 
 **5.x 里 `async` handler 抛出的错误会自动传给错误中间件；4.x 不会。**
@@ -5326,6 +5345,8 @@ app.get('/user/:id', async (req, res) => {
 4.x：rejected promise 没人接 → `unhandledRejection` → 进程可能崩。必须 `try/catch` + `next(err)`，或包一层 `asyncHandler`。
 
 其他差异：`path-to-regexp` 升级（`*` 通配符写法变了）、移除 `res.sendfile` 等废弃 API、`req.query` 改成 getter。
+
+---
 #### 5. `req.params` / `req.query` / `req.body` 分别是什么？
 
 - `req.params`：路由占位符。`/user/:id` 请求 `/user/42` → `{ id: '42' }`，**永远是字符串**
@@ -5334,6 +5355,7 @@ app.get('/user/:id', async (req, res) => {
 
 补充：`express.json()` 只解析 `Content-Type: application/json`，默认体积上限 100kb（传大包要调 `limit`）；表单要用 `express.urlencoded()`，文件要用 `multer`。
 
+---
 #### 6. `app.use` 和 `app.get` 有什么区别？
 
 - `app.use(path, fn)`：**前缀匹配**，且不限 HTTP 方法；`path` 可省略（默认 `/`）
@@ -5346,6 +5368,7 @@ app.get('/api', fn)  → 只有 /api 命中
 
 另一个容易踩的点：`app.use` 里拿到的 `req.url` 会**剥掉挂载前缀**。
 
+---
 #### 7. 路由怎么拆分？`Router` 有什么好处？
 
 `express.Router()` 是一个迷你 app，有自己的中间件栈。
@@ -5363,6 +5386,7 @@ app.use('/api/users', require('./routes/users'))
 
 好处：按业务拆文件；**路由级中间件只作用于这一组**（`router.use(auth)` 只保护这一组路由）。
 
+---
 #### 8. `express.json()` 为什么必须放在路由前面？
 
 中间件按注册顺序执行。`express.json()` 的作用是读请求流、解析 JSON、挂到 `req.body`。
@@ -5377,6 +5401,7 @@ app.use('/api', routes)     // 2. 再用
 app.use(errorHandler)       // 3. 最后兜错
 ```
 
+---
 #### 9. 静态资源怎么托管？生产环境还这么用吗？
 
 ```js
@@ -5389,6 +5414,7 @@ app.use(express.static('public'))
 
 生产环境一般前面还有 Nginx 或 CDN，Express 这层主要在本机部署或小项目里用。注意它是**同步判断文件存在**的，高频访问大目录会有性能问题。
 
+---
 #### 10. 404 怎么处理？顺序为什么重要？
 
 在所有路由和普通中间件**之后**加兜底：
@@ -5406,6 +5432,7 @@ app.use((req, res) => {
 
 正确顺序：`json 解析` → `静态资源` → `业务路由` → `404 兜底（3 参数）` → `错误中间件（4 参数）`。
 
+---
 ## SQL（8 题）
 
 #### 1. 为什么索引用 B+ 树，不用 B 树或哈希？
@@ -5420,6 +5447,7 @@ app.use((req, res) => {
 
 **哈希**：等值查询 O(1)，但不支持范围、排序、最左前缀，所以 InnoDB 只把它用于**自适应哈希索引**（内部自动建的），不给用户显式创建。
 
+---
 #### 2. 聚集索引和非聚集索引的区别？什么是回表？
 
 InnoDB 里**索引即数据**：
@@ -5435,6 +5463,7 @@ InnoDB 里**索引即数据**：
 
 **覆盖索引**：如果查询要的列全在二级索引里，就不用回表——这是最常用、最便宜的优化手段。
 
+---
 #### 3. 哪些情况索引会失效？为什么？
 
 失效的本质：优化器判断「走索引比全表扫更贵」，或者根本用不上索引。
@@ -5450,6 +5479,7 @@ InnoDB 里**索引即数据**：
 
 排查手段：`EXPLAIN` 看 `key` 是否为 `NULL`、`type` 是否为 `ALL`。
 
+---
 #### 4. 复合索引 `(a, b, c)` 能命中哪些查询？范围查询为什么会让后面的列失效？
 
 索引按 `a → b → c` 排序存储。
@@ -5467,6 +5497,7 @@ WHERE a = 1 AND b > 2 AND c = 3
 
 所以设计复合索引时：**等值条件放前面，范围条件放最后**；`ORDER BY` 的列尽量接在等值条件之后，可以顺带避免额外排序。
 
+---
 #### 5. LEFT JOIN 时条件写在 `ON` 和写在 `WHERE` 有什么区别？
 
 - 写 `ON`：只决定**右表哪一行能匹配上**，左表所有行都保留
@@ -5487,6 +5518,7 @@ LEFT JOIN orders o ON o.user_id = u.id AND o.status = 'paid'
 
 一句话：**过滤右表条件写 `ON`，过滤左表条件写 `WHERE`。**
 
+---
 #### 6. 事务的四个隔离级别分别解决什么问题？
 
 | 级别 | 脏读 | 不可重复读 | 幻读 |
@@ -5504,6 +5536,7 @@ LEFT JOIN orders o ON o.user_id = u.id AND o.status = 'paid'
 
 实现方式：RC / RR 的普通读靠 **MVCC**（读 undo log 里的历史版本，不加锁）；加锁读（`SELECT ... FOR UPDATE`）和写操作靠**行锁 + 间隙锁**。
 
+---
 #### 7. 什么是幻读？InnoDB 具体怎么解决？
 
 幻读：同一事务内两次执行**同一个范围查询**，第二次多出了行。
@@ -5517,6 +5550,7 @@ InnoDB 在 RR 级别下分两种情况解决：
 
 代价：锁的范围大、并发低。所以业务上要尽量避免无索引的范围更新，否则可能退化成锁全表。
 
+---
 #### 8. 一条 SQL 很慢，你怎么排查？
 
 四步：
@@ -5536,6 +5570,7 @@ InnoDB 在 RR 级别下分两种情况解决：
 
 **④ 还慢就看数据量**：是否需要分区、归档历史数据、读写分离
 
+---
 ## Flutter / Dart（30 题）
 
 ### Dart（10 题）
@@ -5562,6 +5597,7 @@ Flutter 选它的原因：
 
 补充：Flutter Web 上 Dart 会被编译成 JS（dart2js）或 Wasm（dart2wasm），不是 AOT 原生码。
 
+---
 #### 2. JIT 和 AOT 有什么区别？热重载是怎么做到的？
 
 | 模式 | 用在哪 | 特点 |
@@ -5574,7 +5610,7 @@ Flutter 选它的原因：
 - **热重载（Hot Reload）**：保留 State（输入框内容、导航栈、局部变量都在），只重建 widget；
 - **热重启（Hot Restart）**：整个 App 重新启动，State 全部丢失，相当于重开。
 - 改了 `initState`、顶层变量、`main`、枚举值这类**不在 build 路径上的东西**，热重载不生效，需要热重启或重新运行。
-
+---
 #### 3. `var`、`final`、`const`、`late` 有什么区别？
 
 ```dart
@@ -5589,7 +5625,7 @@ late String name;     // 延迟初始化，用之前必须赋值
 - `final` 是「运行期赋一次值」：`final list = [1]; list.add(2)` ✅（引用不变，内容可变）。
 - `const` 是「编译期常量」：要求编译期就能算出来，字面量、`const` 构造的实例都可以；`const list = [1]; list.add(2)` ❌；`const` 对象会被**规范化（canonicalize）**，同样的 `const Point(1, 2)` 指向同一个实例。
 - `late`：声明时先不初始化，首次访问前赋值；常见于需要 `context` 才能初始化的字段、或依赖注入。访问未赋值的 `late` 变量会抛 `LateInitializationError`。
-
+---
 #### 4. Dart 的空安全（null safety）是怎么工作的？`?`、`!`、`late`、`required` 怎么用？
 
 Dart 2.12 起默认开启 sound null safety：**类型默认为非空**，可空类型必须显式加 `?`。
@@ -5610,7 +5646,7 @@ void main() {
 - `late` 可以声明非空但延后初始化；`required` 用于命名参数必须显式传；
 - sound 的意思是：**编译器保证不会出现 null 被当成非空使用**，不是靠运行时兜底。
 - 和 TS 的 `strictNullChecks` 相比：TS 的类型只在开发期存在，Dart 的类型和空安全是运行时也需要遵守的。
-
+---
 #### 5. Dart 的构造函数有哪些形式？命名构造、工厂构造、`const` 构造、初始化列表？
 
 ```dart
@@ -5632,7 +5668,7 @@ class Point {
 - **`const` 构造**：所有字段都是 final、构造体内不能有语句；可以构造编译期常量实例，被规范化复用；
 - **`factory` 工厂构造**：不创建当前类实例、不能访问 `this`，可以返回子类实例、缓存对象，常用于单例、`fromJson`、不可变对象的复用；
 - 还有 `redirecting`（委托给另一个构造）：`Point.alongXAxis(int x) : this(x, 0);`
-
+---
 #### 6. `extends`、`implements`、`with`（mixin）有什么区别？
 
 Dart 是**单继承 + 接口 + mixin** 的语言：
@@ -5656,7 +5692,7 @@ class Bird extends Animal with CanFly implements Swimmer {
 - `with`：把 mixin 里的方法/字段混入当前类，用来复用代码；mixin 支持 `on` 约束（`mixin M on Animal` 表示只能混入 Animal 及其子类）。
 - 多个 mixin 的解析：**按 `with` 的顺序**，后面的覆盖前面的（线性化，类似 Ruby 的模块查找顺序）。
 - 对比 Java / TS：Java 用「单继承 + 多接口」，Dart 用「单继承 + 多接口 + mixin」解决代码复用问题；TS 的 mixin 是函数混入，Dart 有专门的 `mixin` 关键字。
-
+---
 #### 7. `Future`、`async`/`await` 是怎么工作的？和事件循环什么关系？
 
 Dart 单线程：一个事件循环 + 一个微任务队列。同步代码 → 微任务 → 事件队列。
@@ -5673,7 +5709,7 @@ Future<void> load() async {
 - 所以不是「异步 = 多线程」，这和 JS 的思路一样；
 - `Future` 状态：未完成 / 完成（值或错误）；`then`、`catchError`、`whenComplete`、`Future.wait`、`Future.any`；
 - 常见坑：`async` 函数里用 `forEach` 接异步回调，`await` 等不到——要用 `for...in` 或 `Future.wait([...])`。
-
+---
 #### 8. `Stream` 是什么？和 `Future` 有什么区别？
 
 - `Future`：**一次**异步结果（≈ Promise）；
@@ -5696,7 +5732,7 @@ countStream().listen((v) => print(v));
 - `StreamController`：手动 add / close；`async*` + `yield`：用生成器写法自动得到 Stream；
 - 操作符：`map` / `where` / `expand` / `debounce` 等（需要 rxdart 时）；
 - 典型场景：WebSocket 实时消息、输入事件、SSE、下载进度。
-
+---
 #### 9. Isolate 是什么？和线程有什么区别？什么时候用？
 
 - Dart 的并发单位。每个 Isolate 有**独立的堆内存**、自己的事件循环，互不共享对象；
@@ -5705,7 +5741,7 @@ countStream().listen((v) => print(v));
 - 主 Isolate 负责 UI，**耗时计算（大 JSON 解析、加解密、图片处理）要放到别的 Isolate**，否则 UI 卡顿；用 `Isolate.run()`（Dart 3）或 `compute()`（Flutter 封装，要求参数和函数可被序列化）；
 - 和线程的对比：线程共享内存需要同步；Isolate 内存隔离、消息传递。
 - 注意：`compute` 的回调顶层函数不能带闭包状态；传不了 `BuildContext` / 自定义闭包。
-
+---
 #### 10. `==` 和 `identical()` 有什么区别？为什么重写 `==` 必须同时重写 `hashCode`？
 
 - `identical(a, b)`：判断是不是**同一个对象实例**（同一引用），相当于比较指针；
@@ -5730,6 +5766,7 @@ class Point {
 
 规则：`a == a` 为 true；a == b 则 b == a；`hashCode` 一致。可变对象不要作为 Map 的 key（改了字段之后哈希就变了）。
 
+---
 ### Flutter（20 题）
 
 #### 11. Flutter 是什么？为什么性能好？和 React Native / 原生 App 有什么区别？
@@ -5752,6 +5789,7 @@ Flutter 是 Google 的跨平台 UI 框架，一套 Dart 代码跑 Android、iOS�
 
 缺点：包体积比原生大（release 十几 MB 起步）；部分平台特定控件要自己适配；Web 上首屏要加载 CanvasKit / wasm。
 
+---
 #### 12. Flutter 的三棵树是什么？
 
 - **Widget**：UI 的**不可变配置**（≈ React 的 JSX/虚拟 DOM）。`build()` 每次返回新的 Widget 描述，重建非常便宜；
@@ -5762,6 +5800,7 @@ Flutter 是 Google 的跨平台 UI 框架，一套 Dart 代码跑 Android、iOS�
 
 `setState` 其实是把 Element 标脏（`markNeedsBuild`），下一帧重建对应的 Widget，diff 之后只更新必要的 RenderObject——所以「Widget 很多」并不等于「性能差」。
 
+---
 #### 13. `StatelessWidget` 和 `StatefulWidget` 有什么区别？`State` 的生命周期是什么？
 
 - **StatelessWidget**：无状态，数据来自构造参数 / 父组件 / InheritedWidget；没有 `setState`；
@@ -5775,7 +5814,7 @@ Flutter 是 Google 的跨平台 UI 框架，一套 Dart 代码跑 Android、iOS�
 - `didChangeDependencies()`：依赖的 `InheritedWidget`（如 Theme、MediaQuery）变化时调用，**这是用 context 读取依赖的安全位置**；
 - `didUpdateWidget()`：父组件重建导致 Widget 更新时；比较新旧 Widget 决定是否要重算；
 - `dispose()`：释放 controller、timer、subscription，**否则内存泄漏**。
-
+---
 #### 14. `setState` 的原理？为什么不能在 `build` 里调用？异步回调里为什么要判断 `mounted`？
 
 - `setState(fn)` 先执行 `fn()` 修改状态，然后把对应的 Element 标记为 dirty（`markNeedsBuild`），**不会立即重建**，而是等下一帧统一处理；
@@ -5790,7 +5829,7 @@ Future<void> load() async {
   setState(() => _data = data);
 }
 ```
-
+---
 #### 15. `BuildContext` 是什么？为什么每个 `build` 方法都有一个 `context`？
 
 `BuildContext` 本质上是 **Element 的句柄**，代表当前 Widget 在树中的位置。
@@ -5800,7 +5839,7 @@ Future<void> load() async {
 - `BuildContext` 绑定在 Element 上，Element 被卸载后 context 就失效；
 - 所以在 `initState` 里不能读 `Theme.of(context)`（依赖还没建立），要放到 `didChangeDependencies` 或 `build`；
 - 跨 `await` 之后使用 context 前要检查 `context.mounted` / `mounted`。
-
+---
 #### 16. `Key` 有什么用？`ValueKey`、`UniqueKey`、`GlobalKey` 有什么区别？
 
 Key 是 Widget 的**身份标识**。同位置、同类型的 Widget 对比时，Dart 靠 Key 判断是「同一个 Widget 的更新」还是「旧的销毁、新建一个」——`Key` 相同才会复用对应的 Element（以及 Element 里的 State）。
@@ -5811,7 +5850,7 @@ Key 是 Widget 的**身份标识**。同位置、同类型的 Widget 对比时�
 - `ObjectKey(obj)`：用对象身份作 key；
 - `UniqueKey()`：每次构建都是新的，等于告诉框架每次都重新创建（一般用于强制重建）；
 - `GlobalKey`：**全局唯一**，可以跨树移动 Element 并保留 State，还能通过 `currentState` / `currentContext` 访问它的状态（如 `GlobalKey<FormState>`、`GlobalKey<NavigatorState>`）。它的成本较高，不要滥用。
-
+---
 #### 17. Flutter 的布局模型是什么？「约束下传、尺寸上送」怎么理解？
 
 Flutter 的布局规则只有三条：
@@ -5824,6 +5863,7 @@ Flutter 的布局规则只有三条：
 
 常见报错：`Column` 里直接放 `ListView` / `Expanded` 外的大列表，纵向约束是无限的（unbounded height），就会报 `RenderFlex children have non-zero flex but incoming height constraints are unbounded`——需要 `Expanded` / `SizedBox(height: ...)` 限制高度。
 
+---
 #### 18. `Row`、`Column`、`Expanded`、`Flexible` 有什么区别？
 
 - `Row` / `Column` 都是 `Flex`：主轴 mainAxis 分别是水平 / 垂直，交叉轴是另一方向；
@@ -5834,7 +5874,7 @@ Flutter 的布局规则只有三条：
 - 子组件超出会 overflow：文本用 `Expanded` + `Text(overflow: TextOverflow.ellipsis)`，多个可换行用 `Wrap`；
 - `Spacer()` 本质是一个 Expanded 占位；
 - `Expanded` 只能用在 `Row`/`Column`/`Flex` 里。
-
+---
 #### 19. `ListView.builder` 为什么比 `Column` 好？和 `SingleChildScrollView` 有什么区别？
 
 - `Column` + `SingleChildScrollView`：**一次性构建所有子项**，长列表会有大量 Widget 和 RenderObject，卡顿、内存高；
@@ -5843,7 +5883,7 @@ Flutter 的布局规则只有三条：
 - 短列表（十几项）用 `Column` 更简单；
 - 不要 `ListView` 套 `ListView` 同方向，会出问题；
 - 长列表顶部/底部加 `SliverList` 系列时用 `CustomScrollView`。
-
+---
 #### 20. Flutter 的状态管理怎么选？`setState`、`Provider`、`Riverpod`、`Bloc` 有什么区别？
 
 - `setState`：只适合页面内部、小范围的状态（输入、开关、局部 loading）；
@@ -5854,6 +5894,7 @@ Flutter 的布局规则只有三条：
 
 原则：**状态放在需要它的最近公共祖先**，不是越全局越好；能从 props 传的就不必进全局 store；页面级状态用 `setState` 往往就够了。
 
+---
 #### 21. `FutureBuilder` 和 `StreamBuilder` 是干什么的？使用有什么坑？
 
 - 把异步数据的三态（`waiting` / `done` + `hasData` 或 `hasError`）映射成 UI；
@@ -5874,7 +5915,7 @@ void initState() {
 - `snapshot.hasError` 要处理；加载中显示 `CircularProgressIndicator`；
 - `StreamBuilder` 的 `stream` 同理不要在 build 里新建；
 - 复杂页面建议自己用状态对象管理（loading / data / error），而不是全靠 FutureBuilder。
-
+---
 #### 22. Flutter 里的路由怎么做？`Navigator`、命名路由、`go_router` 有什么区别？
 
 - **`Navigator`（1.0）**：`Navigator.push(context, MaterialPageRoute(builder: (_) => DetailPage()))`，`pop` 返回；最基础；
@@ -5882,7 +5923,7 @@ void initState() {
 - **Navigator 2.0**（Router / RouteInformationParser / RouterDelegate）：声明式、支持 URL / Deep Link / Web 地址栏，但代码复杂；
 - **`go_router`**：官方推荐，声明式路由：路径参数（`/posts/:slug`）、嵌套路由、重定向（登录鉴权）、深链接、Web 地址栏同步；`context.go('/x')`（替换栈）、`context.push('/x')`（压栈）；
 - 返回数据：`Navigator.pop(context, result)`，调用方 `await Navigator.push(...)` 拿到结果。
-
+---
 #### 23. Platform Channel 是什么？Dart 怎么和原生代码通信？
 
 Flutter 的运行逻辑在 Dart 线程，平台能力（相机、蓝牙、Toast、原生 SDK）在 Android/iOS 侧。两者通过 Platform Channel 通信，**消息编码成二进制在 Dart ↔ 原生之间传递**。
@@ -5904,6 +5945,7 @@ final level = await channel.invokeMethod<int>('getBatteryLevel');
 
 注意：调用发生在平台主线程；大数据别走 MethodChannel；插件（package）就是封装好的 Channel；Web 上 Channel 不存在，需要用 JS interop / 平台判断。
 
+---
 #### 24. Flutter 里图片是怎么加载和缓存的？要注意什么？
 
 - 常用：`Image.network(url)`、`Image.asset('assets/x.png')`、`Image.memory(...)`；
@@ -5913,7 +5955,7 @@ final level = await channel.invokeMethod<int>('getBatteryLevel');
 - `precacheImage(provider, context)` 可以提前预加载；
 - 资源要按 `2.0x/`、`3.0x/` 目录准备，Flutter 自动按屏幕像素比选；
 - `FadeInImage` 做占位图；圆角用 `ClipRRect`。
-
+---
 #### 25. GestureDetector 和 InkWell 有什么区别？手势冲突怎么处理？
 
 - `GestureDetector`：包装手势识别（`onTap`、`onDoubleTap`、`onLongPress`、`onPan`、`onScale`），没有视觉反馈；
@@ -5925,7 +5967,7 @@ final level = await channel.invokeMethod<int>('getBatteryLevel');
   - 滚动嵌套：`NotificationListener`、`physics: NeverScrollableScrollPhysics()`；
   - 列表项滑动删除用 `Dismissible`；
   - 自定义手势用 `RawGestureDetector` + 自定义 `GestureRecognizer`。
-
+---
 #### 26. Flutter 的动画怎么实现？隐式动画和显式动画有什么区别？
 
 - **隐式动画**：`AnimatedContainer`、`AnimatedOpacity`、`AnimatedPadding`、`AnimatedPositioned`、`TweenAnimationBuilder`——改属性值就自动从旧值补间到新值，最省事；`AnimatedSwitcher` 做子组件切换动画；
@@ -5935,7 +5977,7 @@ final level = await channel.invokeMethod<int>('getBatteryLevel');
 - 必须 `dispose()`，否则泄漏 Ticker；
 - 组合动画用 `Interval` / `TweenSequence`；
 - 性能：动画放在 `RepaintBoundary` 里，避免带动整棵树重绘。
-
+---
 #### 27. Flutter 表单和输入怎么做校验？
 
 ```dart
@@ -5958,7 +6000,7 @@ if (_formKey.currentState!.validate()) { ... }
 - `FocusNode` 控制焦点；
 - 键盘：`keyboardType`、`textInputAction`、`inputFormatters`（如 `FilteringTextInputFormatter.digitsOnly` 只输入数字）；
 - `autovalidateMode` 控制实时校验时机。
-
+---
 #### 28. Flutter 怎么做网络请求？`http` 和 `dio` 有什么区别？
 
 - `http` 包：轻量基础（`get` / `post`），够用但当项目复杂时拦截器、超时、取消要自己封；
@@ -5968,7 +6010,7 @@ if (_formKey.currentState!.validate()) { ... }
 - 错误要分层处理：网络错误 / 超时 / HTTP 非 2xx / 业务错误码；
 - UI 需要 loading / error / empty 三态；
 - 放 Repository / Service 层，配合状态管理（Riverpod `AsyncNotifier`、Bloc 等）。
-
+---
 #### 29. Flutter 性能优化一般从哪些方面入手？
 
 1. **减少不必要的 rebuild**：多用 `const` 构造函数、把不变的子树拆成独立 Widget；用 `ValueListenableBuilder` / `select` 缩小依赖范围；
@@ -5978,7 +6020,7 @@ if (_formKey.currentState!.validate()) { ... }
 5. **图片**：`cacheWidth` / `cacheHeight`、缩略图、`gaplessPlayback`；
 6. **计算密集**：放到 Isolate / `compute()`；
 7. **测量**：DevTools 的 Performance Overlay、Timeline、frame chart、Memory、`flutter run --profile`；不要用 debug 模式判断性能；`flutter build apk --analyze-size` 看包体积组成。
-
+---
 #### 30. Flutter 怎么测试？怎么打包发布？
 
 **测试**：
