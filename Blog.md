@@ -1643,7 +1643,7 @@ pnpm dev:mp-weixin
 2. **JDK 与 Gradle**：本机 `D:\JAVA\JDK\jdk-17` 的 `java.exe` 写任何文件都是 AccessDenied（PowerShell/Python 正常），Gradle 启动用 `JAVA_HOME=D:\AndroidStudio\jbr`（JBR 25.0.4.1）；编译用本地 Temurin JDK 17 toolchain `D:\Gradle\jdks\jdk-17.0.21.1+2`（自动下载卡 0 字节，改 TUNA 镜像 + 校验官方 sha256），构建参数 `-Dorg.gradle.java.installations.paths=... -Dorg.gradle.java.installations.auto-download=false`。
 3. **Gradle 9.4.1 发行包**：直连约 35 KB/s 卡住，华为云镜像同文件（官方 `.sha256` 校验一致）放入 `D:\Gradle\gradle-home-rn\wrapper\dists\gradle-9.4.1-bin\...`；新 Gradle home 用只读共享缓存 `GRADLE_RO_DEP_CACHE=D:\FrontEnd\Program\flutter\.gradle-home\caches`。
 4. **构建耗时**：首个全量构建约 49 分钟（含下载 NDK 27.1.12297006、Build-Tools 37）并首次失败于上面的 CMake 问题；修复后全量成功，权限收敛后增量重建 11m18s（清空过 android/ 触发重编），最终 KAV 修复增量 1m1s。`android/` 为 CNG 生成物（`.gitignore` 忽略），改原生配置只改 `app.json` 再 prebuild。
-5. **模拟器**：`D:\AndroidVirtualDevice\avd\blogdemo`（API 37 x86_64，2 GB RAM，软件 GPU）。用 `ANDROID_AVD_HOME`、`ANDROID_USER_HOME`、`ANDROID_EMULATOR_HOME` 全指 D 盘遵守 C 盘只读；冷启动时系统 UI 弹过一次 `System UI isn't responding`，点 Wait 即可，重启后不再出现；应用本身未崩溃。首次启动 Chrome 停留在 FirstRun 欢迎页，所以 emulator 没到 GitHub 授权页。
+5. **模拟器**：`D:\AndroidVirtualDevice\avd\blogdemo`（API 37 x86_64，2 GB RAM，软件 GPU）。用 `ANDROID_AVD_HOME`、`ANDROID_USER_HOME`、`ANDROID_EMULATOR_HOME` 指向 D 盘，AVD 数据与锁文件在 D 盘。**一处没做到的**：模拟器进程自身仍在系统 `TEMP` 下写了运行时临时文件（启动日志：`C:\Users\13035\AppData\Local\Temp\avd\running\...`），这部分不受环境变量控制；我未手动读写/清理任何 C 盘文件，下次应把 `TEMP`/`TMP` 也指到 D 盘。冷启动时系统 UI 弹过一次 `System UI isn't responding`，点 Wait 即可，重启后不再出现；应用本身未崩溃。首次启动 Chrome 停留在 FirstRun 欢迎页，所以 emulator 没到 GitHub 授权页。
 
 ## 三、验证记录（详见 `rn-blog\docs\VERIFICATION.md`）
 
