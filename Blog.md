@@ -1671,7 +1671,7 @@ pnpm dev:mp-weixin
 
 ## 五、交接与复现入口
 
-- 仓库：`D:\FrontEnd\Program\rn-blog`，remote `origin https://github.com/Rongon/blog-rn.git`，分支 `main`；最新提交 `c8ec4db`（线上 OAuth 白名单实测的文档补丁），实现提交 `93c3ec2`（2026-12-20 01:42 推送）。工作区干净，与 `origin/main` 同步。
+- 仓库：`D:\FrontEnd\Program\rn-blog`，remote `origin https://github.com/Rongon/blog-rn.git`，分支 `main`；实现提交 `93c3ec2`（2026-12-20 01:42 推送），其后是文档补丁（当前 `origin/main` = `0563a1c`，以 `git log` 为准）。工作区干净，与 `origin/main` 同步。
 - 入口文档：`rn-blog\README.md`（栈、结构、命令、接口表、与 Flutter 对应表、已知限制）；`rn-blog\docs\VERIFICATION.md`（验证日期、结果、状态、截图索引、复现、环境变量）；`rn-blog\release\`（APK + SHA256SUMS，**gitignore**，不进仓库）；`HANDOFF-Flutter.md` 仍是 Flutter 端交接。
 - Web 预览（用户可见）：`cd D:\FrontEnd\Program\rn-blog; node scripts\serve-preview.mjs` → `http://127.0.0.1:4174`；建议 Chrome 430×932。预览服务是本地临时静态服务，用户不用时可关。
 - 改内容：`pnpm content`（读同级 `Program2026` 的 posts/public images 与 `flutter\app\assets\img`）。改代码后：`pnpm test` → `pnpm exec tsc --noEmit` → `pnpm exec expo lint` → `pnpm exec expo export --platform web`；改原生配置后 `pnpm exec expo prebuild --platform android --no-install` + Gradle。
