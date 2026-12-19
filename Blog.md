@@ -1520,3 +1520,9 @@ Flutter 端把浏览器那两步换成：`AiChatPage → AiChatController → Di
 ## 五、面试 30 秒
 
 > 「我用 EdgeOne 的 Node 函数做后端，Web 调同源 `/api/ai/chat`、Flutter 调同一个线上接口，key 放服务端。请求校验 L1 做在服务端：条数≤10、单条≤2000 字、总长≤8000、角色只许 user/assistant，system 和模型参数只由服务端定。限流 L2 第一版用内存 Map，上线发现 EdgeOne 云函数是请求级的、每次新实例，根本不生效；改成 EdgeOne Blob 强一致读写，按 IP 的 sha256 做 key，每分钟 10 次、每天 200 次。流式用 SSE，上游 `stream:true` 的 chunk 原样透传；Web 用 `fetch` 读 `ReadableStream`、Flutter 用 Dio 流 + 自写 `SseParser` 解析 `data:` 行，代码高亮 Web 用 `highlight.js` 懒加载、颜色走 CSS 变量跟深浅主题，Flutter 用 `gpt_markdown`。」
+
+---
+# 小程序
+
+---
+# RN
