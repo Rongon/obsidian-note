@@ -869,7 +869,7 @@ async function loadPosts() {
 - **学不到东西**：接口、数据库、鉴权全被 SDK 接住了，面试里被问「后端怎么做的」答不出自己写的部分。
 - **免费版会休眠**：7 天没有请求就暂停，要靠定时任务定期 ping 保活。
 
-所以迁到自己的后端：前端不变，接口从 Supabase SDK 换成同源的 `/api/...`；服务端是一个 Node 函数（Express），数据库是 PostgreSQL（EdgeOne Makers 内置）。
+所以迁到自己的后端：前端不变，接口从 Supabase SDK 换成同源的 `/api/...`；服务端是一个 Node 函数（Express），数据库是 PostgreSQL（用的是 Supabase 托管的 PostgreSQL，只当数据库；EdgeOne Makers 内置的 PG 审批一直没过，留作备选）。
 
 ### 二、技术难点到底在哪
 
@@ -890,7 +890,7 @@ GitHub OAuth 的完整流程：
 
 #### 难点 3：权限从数据库（RLS）搬到代码里
 
-上一版靠 Supabase 的 RLS（行级安全）在数据库层挡越权：读公开、写要登录、只删自己的。迁到自己后端后，Express 用服务端私钥连库（私钥可以绕过 RLS），那三条规则就没了——**必须重新写回 Express 里**：每个写接口先取当前用户，`insert` 时 user_id 取自登录态而不是请求体，`delete` 的条件带 `user_id = 当前用户`。
+上一版靠 Supabase 的 RLS（行级安全）在数据库层挡越权：读公开、写要登录、只删自己的。迁到自己后端后，Express 用服务端密钥经 Supabase 的 Data API（PostgREST）访问数据库（密钥可以绕过 RLS；另外还要在 `db/schema.sql` 里给 `service_role` 补齐表的 GRANT，否则报 `42501`），那三条规则就没了——**必须重新写回 Express 里**：每个写接口先取当前用户，`insert` 时 user_id 取自登录态而不是请求体，`delete` 的条件带 `user_id = 当前用户`。
 
 #### 难点 4：幂等与限流靠数据库约束兜底
 
@@ -1300,13 +1300,13 @@ HTTPS 证书通常平台自动签发（Let's Encrypt 等）；如果要求 DNS �
 1. EdgeOne → 创建项目 → 连接 GitHub 仓库 → 选分支（main）→ 设置构建命令和输出目录（本项目：`pnpm build`，输出 `dist`）。
 2. 之后每次 push main 自动构建部署。构建日志里能看到：克隆仓库 → 安装依赖 → 构建 → 部署 各多久、成不成功。
 3. **SPA 的 404 回退**：静态服务器找不到文件时，要让它返回 `index.html`（不是 404 白页），前端路由才能接管。GitHub Pages 的通用做法是把 `index.html` 复制成 `404.html`；平台一般也有 SPA 回退配置。
-4. **Node 函数**：目录 `cloud-functions/` 下的文件路径就是 URL 路径，比如 `cloud-functions/api/[[default]].js` 接管 `/api/*`；`[[default]]` 在框架模式下兜底所有子路径。Node 运行时默认 v20。注意函数内 `req.url` 已去掉 `/api` 前缀。
+4. **Node 函数**：目录 `cloud-functions/` 下的文件路径就是 URL 路径，比如 `cloud-functions/api/[[default]].js` 接管 `/api/*`；`[[default]]` 在框架模式下兜底所有子路径。Node 运行时默认 v20。注意函数内 `req.url` 已去掉 `/api` 前缀。这个环境实测的坑：运行时是 **Node 20**，`@supabase/supabase-js` 构造客户端时会初始化 Realtime，Node 20 没有原生 WebSocket → 直接抛错。所以后端只用 `@supabase/postgrest-js` 的 `PostgrestClient` 走 `/rest/v1` 的 Data API，不引 supabase-js。
 5. **环境变量**：平台 → 项目设置 → 环境管理。改动只对**之后的部署**生效，改完要重新部署一次。
 6. 之前的 GitHub Pages 可以保留一个跳转页（`/Blog/*` → 新域名），也可以停掉旧部署。
 
 ## 5. 数据库：PostgreSQL
 
-**托管**：EdgeOne Makers → 存储 → PostgreSQL（申请开通 → 创建数据库 → SQL 编辑器中执行 `db/schema.sql`）。函数里用平台注入的连接串/密钥（服务端专用，绝不下发前端）。
+**托管**：数据库用的是 **Supabase 托管的 PostgreSQL**（只当数据库用，不用它的 Auth / RLS）：在 Supabase 控制台 SQL Editor 里执行 `db/schema.sql`；函数用环境变量 `SUPABASE_URL` + `SUPABASE_SECRET_KEY`，通过 `@supabase/postgrest-js` 的 `PostgrestClient` 走 `https://<项目>.supabase.co/rest/v1` 的 Data API（不是直连连接串）。EdgeOne Makers 的内置 PostgreSQL 申请一直审批中，留作备选。`db/schema.sql` 末尾的 `grant ... to service_role` 必须执行，否则 Data API 报 `42501 permission denied for table ...`。
 
 **本地练**：Windows 装 EDB 的安装包，组件选 PostgreSQL Server + Command Line Tools，locale 用默认。装完 `psql -U postgres`，`createdb blog`，`psql -U postgres -d blog -f db/schema.sql`。
 
@@ -1430,7 +1430,7 @@ App 没有浏览器那套 Cookie 罐子；而且第三方登录不应该放在�
 ## 四、当前状态（2026-12-19）
 
 - 已验证：`flutter analyze` 无问题；`flutter test` 64 条通过；`flutter build web` 成功；`flutter build apk --release` 成功，产物 `D:\FrontEnd\Program\flutter\dist\rongon-blog-release.apk`（62,211,847 字节，包名 `com.rongon.blog`，版本 1.0.0）。
-- 已知未完成：真机点 GitHub 登录，浏览器停在 `{"code":"UNKNOWN","message":"GitHub 登录没能完成，请再试一次。"}`。这是回调的兜底错误（换 token / 读 GitHub 用户 / 写 `users` 任一步失败都落到它）。同时 `GET https://www.nognor.com/api/comments?post=first-screen-is-not-first-measure` 返回 500 → 两者都指向**线上 PostgreSQL 还没应用 `db/schema.sql`（`users` / `comments` / `login_codes` 表不存在或连不上）**。处理：确认 EdgeOne PostgreSQL 已开通，在控制台「存储 → PostgreSQL → SQL 编辑器」执行 `Program2026/db/schema.sql`；再用 curl 验评论接口应回 200，登录应恢复。查根因：EdgeOne 控制台 → 日志服务 → 函数日志里搜 `[auth/github/callback]` 的报错。
+- 已知未完成：真机验证（登录/评论需人工在手机上点一遍）。2026-12-19 网页端（www.nognor.com）已实测走通：GitHub 登录 → 发评论 → 删评论，`GET /api/comments?post=...` 返回 200。此前真机/接口报错的根因已查明并修复：① 运行时 Node 20，`@supabase/supabase-js` 初始化 Realtime 需要 WebSocket → 改用 `@supabase/postgrest-js`；② `service_role` 缺表权限（`42501`）→ `db/schema.sql` 已补 GRANT。
 - 文章 / 首页 / 关于 / 我的 / 深浅色这些不用后端的部分不受影响。
 
 ## 五、常用命令
