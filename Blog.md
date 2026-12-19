@@ -1348,13 +1348,13 @@ HTTPS 证书通常平台自动签发（Let's Encrypt 等）；如果要求 DNS �
 ---
 # Flutter
 
-> 同一个站点的第二个前端（Android App）。文章随安装包打包、离线可读；登录和评论走同一套线上接口（`https://www.nognor.com/api`，Express + PostgreSQL）。代码在 `D:\FrontEnd\Program\flutter`，独立仓库 `github.com/Rongon/blog-flutter`。
+> 同一个站点的第二个前端（Android App）。文章随安装包打包、离线可读；登录、评论和 AI 聊天走同一套线上接口（`https://www.nognor.com/api`，Express + PostgreSQL）。代码在 `D:\FrontEnd\Program\flutter`，独立仓库 `github.com/Rongon/blog-flutter`。
 
 ## 一、它解决的问题
 
 - 浏览器站只能联网看文章；App 把 9 篇文章和封面打包进安装包，断网也能读。
 - 验证「一套后端、多个前端」：Vue 3 Web 端 + Flutter App（以后还有 React Native / uni-app 微信小程序）共用一张 `users`、`comments` 表和同一个 `/api/...`。
-- 功能跟 Web 对齐：首页、文章列表（分类 / 标签 / 搜索 / 分页）、详情 + 评论、项目、关于、我的（深浅色、GitHub 登录）。
+- 功能跟 Web 对齐：首页、文章列表（分类 / 标签 / 搜索 / 分页）、详情 + 评论、项目、关于、我的（深浅色、GitHub 登录）、AI 助手（三处入口 → 全屏对话页，复用同一个 `/api/ai/chat`）。
 
 ## 二、技术难点到底在哪
 
@@ -1384,7 +1384,7 @@ App 没有浏览器那套 Cookie 罐子；而且第三方登录不应该放在�
 ### 难点 2：文章只做一份源，构建时生成 posts.json（不做文章接口）
 
 - 文章源和 Web 端是同一批文件：`Program2026/content/posts/*.md`。Web 在构建时用 Vite 插件编译成 HTML；Flutter 用 `flutter/tool/build_posts.py` 生成 `app/assets/posts.json`。
-- 9 篇文章，`posts.json` 40,207 字节（约 39 KB）。App 的 `assets` 里 28 个 webp/ttf 约 13.59 MB，APK 59.3 MB —— 39 KB 几乎可以忽略，体积大头是图片素材和 Flutter 运行时。
+- 9 篇文章，`posts.json` 40,207 字节（约 39 KB）。App 的 `assets` 里 28 个 webp/ttf 约 13.59 MiB，当前 APK 82,217,791 字节（约 78.4 MiB）—— 39 KB 几乎可以忽略，体积大头是 Flutter 运行时/引擎、字体，以及 2026-12-19 新增的 AI Markdown 依赖（见难点 6）。
 - 文章识别用 **slug = 文件名**，评论的 `post` 参数 / `postSlug` 也是 slug，不再用数字 id；Web 和 App 因此能对同一篇文章发同一条评论。
 - 为什么不建文章表、做文章接口：9 篇、几十 KB，接口和后端存储的收益太小；打包进 App 还能离线读。Web 本身也是静态构建，没有文章接口。
 - 代价：改文章要「重新跑脚本 + 重新打包」，不是即时生效；两端靠同一个 content 源 + 脚本保证一致。
@@ -1411,11 +1411,19 @@ App 没有浏览器那套 Cookie 罐子；而且第三方登录不应该放在�
 
 - 先做后端接口（Express + PostgreSQL）并本地验证 → 再做 Flutter Web 预览验收 → 最后才打 APK 上真机测。反了的话（先打 APK）Web 一改又要重打。
 
+### 难点 6：Flutter 端接入 AI 流式聊天（2026-12-19）
+
+- **同一接口，不新增后端**：三处入口都进 `AiChatPage`，`AiChatController` 管状态，`DioAiChatService` 调 `POST /api/ai/chat`，用 `ResponseType.stream` 读 SSE；不带登录态、不落盘。`aiChatProvider` 不是 autoDispose：退出页面再进当前会话还在，App 进程重启即清空（Web 刷新即清空，两端都不写数据库）。
+- **流式解析**：Dio 给的是 `Stream<Uint8List>`，用 `utf8.decoder.bind(body.stream).transform(LineSplitter())` 转成行；`SseParser` 按 SSE 规范只取 `data:`，支持多行 data 以换行拼接、空行派发、忽略注释/其他字段、`finish()` 补最后一个无空行事件；`data: [DONE]` 必须先判断、不能当 JSON 解析。单测模拟 UTF-8 中文跨 5 字节分块仍不乱码。
+- **停止/清空的竞态**：只 cancel 订阅不够，同一 microtask 中已排队的 delta 仍可能到达；控制器用 `CancelToken` + 递增 `_generation`，stop/clear/新请求/dispose 都让 generation 自增，旧流回调一律忽略。停止保留已有半截，AI 还没吐字就移除空气泡；清空归零且能马上重发。测试用 `FakeAiChatService(closeOnCancel: false)` 专门测“取消后仍推数据”。
+- **Markdown 选型**：`flutter_markdown` 在 pub.dev 已标 discontinued（`replacedBy: flutter_markdown_plus`），改用 `gpt_markdown ^1.4.2`（Flutter 3.50.1 可用），外层包 `SelectionArea`；标题/列表/表格/引用/行内代码/代码块交给它，用自定义 `GptMarkdownStyleSheet` 对齐报纸配色；链接只放行 `http/https/mailto`。代价：传递依赖带进 `val_latex_flutter` 等，release APK 从上一版 62,211,847 字节涨到 82,217,791 字节（+20,005,944 字节，约 +19.1 MiB）。当前包内 `lib/abi` 约 70.58 MB 是最大宗，另含 `val_latex_flutter` 资产；没有保留旧包清单，不能精确归因到单项。
+- **边界**：客户端限制单条 2000 字（输入框 + 控制器双重）、每次只发最近 10 条；总长 8000、role 只许 user/assistant、同 IP 限流（10 次/分钟、200 次/24h）都在服务端。Flutter 测试用 `FakeAiChatService`/`FakeBlogApi`，不直连线上；2026-12-19 晚用户真机验收通过。
+
 ## 三、面试官会怎么问，你怎么答
 
 ### 30 秒版
 
-> 「同一套后端、两个前端。Flutter 端文章跟 Web 同一份 Markdown 源，构建前生成 `posts.json` 打进包里，离线可读；登录因为 App 没有浏览器 Cookie，用系统浏览器走 GitHub OAuth，回调到自定义 scheme 深链、后端发一次性 code，App 拿 code 换 7 天 JWT 存 Android Keystore。评论是乐观更新：先上屏临时评论，失败回滚 + 恢复草稿；发送带 `clientId` 幂等键，数据库 `unique(user_id, client_id)` 兜重复。」
+> 「同一套后端、两个前端。Flutter 端文章跟 Web 同一份 Markdown 源，构建前生成 `posts.json` 打进包里，离线可读；登录因为 App 没有浏览器 Cookie，用系统浏览器走 GitHub OAuth，回调到自定义 scheme 深链、后端发一次性 code，App 拿 code 换 7 天 JWT 存 Android Keystore。评论是乐观更新：先上屏临时评论，失败回滚 + 恢复草稿；发送带 `clientId` 幂等键，数据库 `unique(user_id, client_id)` 兜重复。AI 助手复用 Web 的流式接口：Dio 流读 SSE 并自写解析器，控制器用 generation 计数处理停止/清空后的迟到事件，会话只放内存。」
 
 ### 常被追问
 
@@ -1426,12 +1434,13 @@ App 没有浏览器那套 Cookie 罐子；而且第三方登录不应该放在�
 - **重复提交怎么防的？** 客户端 `clientId` + 数据库 `(user_id, client_id)` 唯一约束；服务端唯一冲突当成功返回。
 - **一套后端给多端用，跨域怎么处理？** Express 里 CORS 白名单：站点域名 + 本地 localhost/127.0.0.1；App 走 Bearer token 不走 Cookie，Web 走 httpOnly Cookie。
 - **Flutter 和 Web 共享什么？** 共享 content 源（Markdown）、后端接口、评论键 slug；不共享 UI 代码。
+- **Flutter 端 AI 流式是怎么接的？** 同一个 `POST /api/ai/chat`：Dio `ResponseType.stream` → `utf8.decoder.bind` + `LineSplitter` → 自写 `SseParser`（多行 data、空行派发、忽略注释、`finish` 补派发）→ `choices[].delta.content` 追加；`[DONE]` 结束。停止/清空不只是 cancel 订阅，还用 `_generation` 丢弃已排队的迟到事件。
 
-## 四、当前状态（2026-12-19）
+## 四、当前状态（2026-12-19 晚）
 
-- 已验证：`flutter analyze` 无问题；`flutter test` 64 条通过；`flutter build web` 成功；`flutter build apk --release` 成功，产物 `D:\FrontEnd\Program\flutter\dist\rongon-blog-release.apk`（62,211,847 字节，包名 `com.rongon.blog`，版本 1.0.0）。
-- 已知未完成：真机验证（登录/评论需人工在手机上点一遍）。2026-12-19 网页端（www.nognor.com）已实测走通：GitHub 登录 → 发评论 → 删评论，`GET /api/comments?post=...` 返回 200。此前真机/接口报错的根因已查明并修复：① 运行时 Node 20，`@supabase/supabase-js` 初始化 Realtime 需要 WebSocket → 改用 `@supabase/postgrest-js`；② `service_role` 缺表权限（`42501`）→ `db/schema.sql` 已补 GRANT。
-- 文章 / 首页 / 关于 / 我的 / 深浅色这些不用后端的部分不受影响。
+- 已验证（2026-12-19 晚，本次加 AI 并改文档后）：`flutter analyze --no-pub` → `No issues found!`；`flutter test --no-pub --reporter expanded` → `+89: All tests passed!`；`flutter build apk --release` 成功，APK 在 `D:\FrontEnd\Program\flutter\dist\rongon-blog-release.apk`（82,217,791 字节，约 78.4 MiB；包名 `com.rongon.blog`，版本 1.0.0；SHA-256 `CA673AC4C2F9234A25AE2E10EA6A8D8EFE4BEBF4253D3E13B311C62C29354339`；debug 证书签名）。上一版 64 条 / 62,211,847 字节是加 AI 前的记录，已过时。
+- 真机：2026-12-19 晚用户确认 APK 验收通过（AI 聊天，以及 GitHub 登录 → 评论 → 删除 → 退出）。此前登录/评论报错的根因已查明并修复：① 运行时 Node 20，`@supabase/supabase-js` 初始化 Realtime 需要 WebSocket → 改用 `@supabase/postgrest-js`；② `service_role` 缺表权限（`42501`）→ `db/schema.sql` 已补 GRANT。本次未改登录/评论代码。
+- 验证边界：本版加了 AI 后**没有重跑** `flutter build web --no-tree-shake-icons`（旧版曾成功）；自动化测试用 Fake 服务，不访问线上；构建机 `adb devices -l` 为空，真机点验由用户完成。上架前仍需 release keystore，并在升级 Flutter 时处理 `shared_preferences_android` 的 KGP 未来兼容警告；AI 不存历史是按约定的限制，不是故障。
 
 ## 五、常用命令
 
@@ -1443,7 +1452,7 @@ App 没有浏览器那套 Cookie 罐子；而且第三方登录不应该放在�
 
 # AI 聊天助手
 
-> 2026-12-19 上线。完整说明见仓库 `Program2026/docs/ai-chat.md`。
+> 2026-12-19 上线（Web 端）；同日晚 Flutter Android 端也接入同一接口。完整说明见仓库 `Program2026/docs/ai-chat.md`。
 
 ## 一、它是什么
 
@@ -1451,6 +1460,7 @@ App 没有浏览器那套 Cookie 罐子；而且第三方登录不应该放在�
 - 流式输出（SSE）、Markdown 渲染、代码块高亮（`markdown-it` + `highlight.js`，打开面板才动态加载，不进首页 bundle）。
 - 多轮上下文：前端内存里留最近 10 条（约 5 轮），刷新即清。
 - 优化后 `/` 与优化前 `/naive/` 两版都有（同一份源码；`check:parity` 22/22 通过）。
+- Flutter Android 端（2026-12-19 晚接入并验收）：主 Tab 外壳、文章详情、项目详情右下角悬浮「AI」→ 全屏 `AiChatPage`；同样免登录、流式输出、Markdown（`gpt_markdown`）、停止/清空、最近 10 条、只放内存。会话退出页面再进还在，App 进程重启清空；具体难点见 Flutter 章「难点 6」。
 
 ## 二、链路
 
@@ -1465,6 +1475,8 @@ App 没有浏览器那套 Cookie 罐子；而且第三方登录不应该放在�
        ← text/event-stream 透传
   └─ fetch + body.getReader() + TextDecoder 解析 SSE，逐字追加
 ```
+
+Flutter 端把浏览器那两步换成：`AiChatPage → AiChatController → DioAiChatService`（`ResponseType.stream`）→ `utf8.decoder.bind(body.stream).transform(LineSplitter())` → `SseParser` → `GptMarkdown`；仍是同一个 `POST /api/ai/chat`、同一套 L1/L2 错误码。
 
 模型默认 `@makers/deepseek-flash`（EdgeOne Makers 内置免费模型，用 `MAKERS_MODELS_KEY`）；`AI_BASE_URL` / `AI_MODEL` 可覆盖。
 
@@ -1495,7 +1507,7 @@ App 没有浏览器那套 Cookie 罐子；而且第三方登录不应该放在�
 
 ### 密钥
 
-- `MAKERS_MODELS_KEY` 只放 EdgeOne 控制台服务端环境变量，不进前端、不打包；前端只调同源 `/api/ai/chat`。
+- `MAKERS_MODELS_KEY` 只放 EdgeOne 控制台服务端环境变量，不进前端、不打包；Web 调同源 `/api/ai/chat`，Flutter 调 `https://www.nognor.com/api/ai/chat`，都只发消息、不带 key。
 
 ## 四、实测（2026-12-19）
 
@@ -1503,8 +1515,8 @@ App 没有浏览器那套 Cookie 罐子；而且第三方登录不应该放在�
 - L1：空 → 400 `INVALID`；role=system → 400「消息角色不对」；2001 字 → 400「单条最多 2000 个字」；11 条 → 400「一次最多带 10 条」。
 - L2（线上）：连续 12 次 POST → 10×400 + 2×429。
 - 两版一致性：`pnpm check:parity` → 22/22 通过（`f3e2b92`）。
+- Flutter 端（2026-12-19 晚实测）：`flutter analyze --no-pub` 无问题；`flutter test --no-pub --reporter expanded` → `+89: All tests passed!`；release APK 82,217,791 字节（SHA-256 `CA673AC4C2F9234A25AE2E10EA6A8D8EFE4BEBF4253D3E13B311C62C29354339`）；用户当晚确认真机验收通过。自动化测试用 `FakeAiChatService`，不直连线上。
 
 ## 五、面试 30 秒
 
-> 「我用 EdgeOne 的 Node 函数做后端，前端只调同源 `/api/ai/chat`，key 放服务端。请求校验 L1 做在服务端：条数≤10、单条≤2000 字、总长≤8000、角色只许 user/assistant，system 和模型参数只由服务端定。限流 L2 第一版用内存 Map，上线发现 EdgeOne 云函数是请求级的、每次新实例，根本不生效；改成 EdgeOne Blob 强一致读写，按 IP 的 sha256 做 key，每分钟 10 次、每天 200 次。流式用 SSE，上游 `stream:true` 的 chunk 原样透传，前端 `fetch` 读 `ReadableStream` 解析 `data:` 行，代码高亮用 `highlight.js` 懒加载、颜色走 CSS 变量跟深浅主题。」
-
+> 「我用 EdgeOne 的 Node 函数做后端，Web 调同源 `/api/ai/chat`、Flutter 调同一个线上接口，key 放服务端。请求校验 L1 做在服务端：条数≤10、单条≤2000 字、总长≤8000、角色只许 user/assistant，system 和模型参数只由服务端定。限流 L2 第一版用内存 Map，上线发现 EdgeOne 云函数是请求级的、每次新实例，根本不生效；改成 EdgeOne Blob 强一致读写，按 IP 的 sha256 做 key，每分钟 10 次、每天 200 次。流式用 SSE，上游 `stream:true` 的 chunk 原样透传；Web 用 `fetch` 读 `ReadableStream`、Flutter 用 Dio 流 + 自写 `SseParser` 解析 `data:` 行，代码高亮 Web 用 `highlight.js` 懒加载、颜色走 CSS 变量跟深浅主题，Flutter 用 `gpt_markdown`。」
