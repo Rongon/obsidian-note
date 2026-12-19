@@ -1440,3 +1440,71 @@ App 没有浏览器那套 Cookie 罐子；而且第三方登录不应该放在�
 - Web 预览：`flutter build web --no-tree-shake-icons`，再用本地静态服务器打开 `app/build/web`
 - 打 APK：`powershell -File D:\FrontEnd\Program\flutter\tool\build-apk.ps1`（环境变量由脚本设好）
 - 深链测试（真机/模拟器）：`adb shell am start -W -a android.intent.action.VIEW -d "nognorapp://auth?code=test" com.rongon.blog`（只验证深链能到 App，code 会被后端拒）
+
+# AI 聊天助手
+
+> 2026-12-19 上线。完整说明见仓库 `Program2026/docs/ai-chat.md`。
+
+## 一、它是什么
+
+- 全站右下角悬浮按钮「AI」→ 弹窗 → **纯通用聊天**（不接知识库、不接数据库、不存历史）。
+- 流式输出（SSE）、Markdown 渲染、代码块高亮（`markdown-it` + `highlight.js`，打开面板才动态加载，不进首页 bundle）。
+- 多轮上下文：前端内存里留最近 10 条（约 5 轮），刷新即清。
+- 优化后 `/` 与优化前 `/naive/` 两版都有（同一份源码；`check:parity` 22/22 通过）。
+
+## 二、链路
+
+```
+浏览器 AiChatWidget.vue
+  └─ POST /api/ai/chat  { messages: [{ role, content }] }
+       └─ EdgeOne Node Functions：cloud-functions/api/[[default]].js 第 533 行
+            ├─ checkAiRateLimit(ip)    L2
+            ├─ parseAiMessages(...)    L1
+            └─ POST https://ai-gateway.edgeone.link/v1/chat/completions  (stream: true)
+                  Authorization: Bearer $MAKERS_MODELS_KEY
+       ← text/event-stream 透传
+  └─ fetch + body.getReader() + TextDecoder 解析 SSE，逐字追加
+```
+
+模型默认 `@makers/deepseek-flash`（EdgeOne Makers 内置免费模型，用 `MAKERS_MODELS_KEY`）；`AI_BASE_URL` / `AI_MODEL` 可覆盖。
+
+## 三、我做了哪些防护
+
+### L1 请求校验（服务端 `lib/ai.js → parseAiMessages`）
+
+| 规则 | 值 | 超限返回 |
+| --- | --- | --- |
+| messages 必须是数组且非空 | — | 400 `INVALID` / `EMPTY` |
+| 条数 | ≤ 10 | 400 `TOO_MANY` |
+| 角色只允许 `user` / `assistant`；前端传 `system` 会被拒 | — | 400 `INVALID` |
+| 单条 trim 后非空且 ≤ 2000 字 | — | 400 `EMPTY` / `TOO_LONG` |
+| 总长度 | ≤ 8000 字 | 400 `TOO_LONG` |
+
+- system 提示**只由服务端加**（「你是一个乐于助人的 AI 助手，用中文简洁回答。」）；`model`、`temperature 0.7`、`max_tokens 800` 服务端写死，请求体传什么都不看。
+- 上游 30 秒无任何分片就中止（AbortController，收到一片重新计时）；浏览器断开/点停止时 `res.on('close')` abort 上游。
+- 错误统一 `{ error: { code, message } }`：`INVALID/EMPTY/TOO_MANY/TOO_LONG → 400`、`RATE_LIMITED → 429`、`NOT_CONFIGURED → 500`、`UPSTREAM → 502`。
+
+### L2 同 IP 限流（`checkAiRateLimit`）
+
+- 规则：**每分钟 ≤ 10 次、每 24 小时 ≤ 200 次**，超限 429「问得有点快，歇一会儿再问吧。」
+- 第一版用进程内 `Map` → 线上实测**完全不生效**：EdgeOne Cloud Functions 是请求级的，每次请求新实例，请求之间不保留内存（连续 25 次请求无一 429；本地同进程第 11 次就 429）。
+- 改为 **EdgeOne Blob 存储**（`@edgeone/pages-blob`，自动建命名空间）：`getStore({ name: 'ai-rate-limit', consistency: 'strong' })`，key `ip-<sha256(ip)>.json`，value `{ stamps: [时间戳] }`（保留 24h）。`consistency: 'strong'` 必须——默认 eventual 读到缓存，限流形同虚设。
+- 兜底：本地无 Blob 凭证 / 线上 Blob 故障时退化为内存 Map（warn 一次），L1 始终生效。
+- 局限：Blob 读-改-写非原子，并发下可能少计；对「劝退刷接口」够用。
+- 没做：登录、验证码、数据库计数、内容审核。
+
+### 密钥
+
+- `MAKERS_MODELS_KEY` 只放 EdgeOne 控制台服务端环境变量，不进前端、不打包；前端只调同源 `/api/ai/chat`。
+
+## 四、实测（2026-12-19）
+
+- SSE：`200 text/event-stream`，首片约 2.0s，12 片共 3035 字节。
+- L1：空 → 400 `INVALID`；role=system → 400「消息角色不对」；2001 字 → 400「单条最多 2000 个字」；11 条 → 400「一次最多带 10 条」。
+- L2（线上）：连续 12 次 POST → 10×400 + 2×429。
+- 两版一致性：`pnpm check:parity` → 22/22 通过（`f3e2b92`）。
+
+## 五、面试 30 秒
+
+> 「我用 EdgeOne 的 Node 函数做后端，前端只调同源 `/api/ai/chat`，key 放服务端。请求校验 L1 做在服务端：条数≤10、单条≤2000 字、总长≤8000、角色只许 user/assistant，system 和模型参数只由服务端定。限流 L2 第一版用内存 Map，上线发现 EdgeOne 云函数是请求级的、每次新实例，根本不生效；改成 EdgeOne Blob 强一致读写，按 IP 的 sha256 做 key，每分钟 10 次、每天 200 次。流式用 SSE，上游 `stream:true` 的 chunk 原样透传，前端 `fetch` 读 `ReadableStream` 解析 `data:` 行，代码高亮用 `highlight.js` 懒加载、颜色走 CSS 变量跟深浅主题。」
+
