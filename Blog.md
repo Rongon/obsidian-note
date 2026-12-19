@@ -1347,3 +1347,96 @@ HTTPS 证书通常平台自动签发（Let's Encrypt 等）；如果要求 DNS �
 - `.env` 提交进了 git → 密钥泄露
 ---
 # Flutter
+
+> 同一个站点的第二个前端（Android App）。文章随安装包打包、离线可读；登录和评论走同一套线上接口（`https://www.nognor.com/api`，Express + PostgreSQL）。代码在 `D:\FrontEnd\Program\flutter`，独立仓库 `github.com/Rongon/blog-flutter`。
+
+## 一、它解决的问题
+
+- 浏览器站只能联网看文章；App 把 9 篇文章和封面打包进安装包，断网也能读。
+- 验证「一套后端、多个前端」：Vue 3 Web 端 + Flutter App（以后还有 React Native / uni-app 微信小程序）共用一张 `users`、`comments` 表和同一个 `/api/...`。
+- 功能跟 Web 对齐：首页、文章列表（分类 / 标签 / 搜索 / 分页）、详情 + 评论、项目、关于、我的（深浅色、GitHub 登录）。
+
+## 二、技术难点到底在哪
+
+### 难点 1：App 里的 GitHub 登录，不能照抄 Web 的 Cookie 方案
+
+Web 端是：后端签发 JWT 放进 httpOnly Cookie，浏览器自动带上，前端用 `GET /api/auth/me` 问「登录没有」。
+
+App 没有浏览器那套 Cookie 罐子；而且第三方登录不应该放在内嵌 WebView 里做。所以 App 走「系统浏览器 + 自定义 scheme 深链 + 一次性登录码」：
+
+1. App 点「用 GitHub 登录」，用 `url_launcher` 打开系统浏览器：
+   `https://www.nognor.com/api/auth/github/login?redirect_uri=nognorapp://auth`
+2. 后端检查 `redirect_uri` 白名单（只认 `nognorapp://auth` 或站点自身），生成 `state` 存 Cookie，302 到 GitHub 授权页。
+3. 用户在 GitHub 点同意，GitHub 回调后端 `/api/auth/github/callback?code&state`。
+4. 后端比对 state → `code` 换 `access_token` → 调 GitHub 用户接口 → `users` 表 upsert。
+5. 如果目标是 App：生成 64 位十六进制一次性登录码，`login_codes` 表只存 `sha256(code)` + 5 分钟过期时间，然后 302 到 `nognorapp://auth?code=...`。
+6. Android 把 `nognorapp://auth` 分发给 App（Manifest 的 `intent-filter`），`app_links` 的 `uriLinkStream` 拿到 code。
+7. App 调 `POST /api/auth/token {code}`，后端原子更新（`used_at is null` 且 `expires_at > now`）后返回 `{ token, user }`；token 是 7 天有效的 JWT，本地存 `flutter_secure_storage`（Android Keystore），之后接口带 `Authorization: Bearer <token>`。
+
+几个取舍：
+
+- **不放 JWT 进 URL**：URL 会进浏览器历史、系统日志；放的是一次性 code，5 分钟、只用一次，库里只有哈希。
+- **不用 WebView 做 OAuth**：嵌入式 WebView 里看不到真实地址栏，容易被钓鱼；原生 App 第三方登录的推荐做法是系统浏览器 + 自定义 scheme（RFC 8252）。
+- **退出登录只清本地**：JWT 无状态，服务端不能立即作废；代价是不做 token 黑名单（token 7 天，够用）。
+- **启动时先信任本地会话，再后台调 `/api/auth/me` 校验**：只有服务端明确回 401 才清（过期 / 用户被删）；网络波动不清，避免一断网就掉登录。
+- 同一条登录入口按 `target` 分流：目标是站点就写 httpOnly Cookie 给 Web；目标是 `nognorapp://auth` 就发一次性 code 给 App。
+
+### 难点 2：文章只做一份源，构建时生成 posts.json（不做文章接口）
+
+- 文章源和 Web 端是同一批文件：`Program2026/content/posts/*.md`。Web 在构建时用 Vite 插件编译成 HTML；Flutter 用 `flutter/tool/build_posts.py` 生成 `app/assets/posts.json`。
+- 9 篇文章，`posts.json` 40,207 字节（约 39 KB）。App 的 `assets` 里 28 个 webp/ttf 约 13.59 MB，APK 59.3 MB —— 39 KB 几乎可以忽略，体积大头是图片素材和 Flutter 运行时。
+- 文章识别用 **slug = 文件名**，评论的 `post` 参数 / `postSlug` 也是 slug，不再用数字 id；Web 和 App 因此能对同一篇文章发同一条评论。
+- 为什么不建文章表、做文章接口：9 篇、几十 KB，接口和后端存储的收益太小；打包进 App 还能离线读。Web 本身也是静态构建，没有文章接口。
+- 代价：改文章要「重新跑脚本 + 重新打包」，不是即时生效；两端靠同一个 content 源 + 脚本保证一致。
+
+### 难点 3：评论区乐观更新、幂等与失败回滚
+
+- **发送**：先造一条临时评论（id 为 `tmp-<clientId>`，`pending: true`）立刻放到列表最前 → 调 `POST /api/comments` → 成功后用服务端返回的真评论替换（按 id 精确移除临时项）；失败则移除临时项、把错误抛给 UI 恢复草稿。
+- **幂等**：每次发送生成 `clientId = app-<微秒时间戳>-<随机 8 位十六进制>` 随请求带上；数据库有 `unique (user_id, client_id)`。弱网重试带同一个 clientId，第二次插入撞唯一约束，后端把它当「已经成功」返回原评论，不会多出一条。
+- **删除**：先移除那条 → 调 `DELETE /api/comments/:id` → 失败恢复原列表（自己的评论才有删除按钮，后端再校验一次只能删自己的）。
+- **401 处理**：发送 / 删除时后端回 401（token 过期、用户被删），控制器清掉本地登录态；列表读失败只显示错误，不假装成功（写接口不做离线兜底）。
+- 长度 1–1000 字；同一个人 30 秒内只能发一条（数据库触发器 + Express 各一道）；错误统一 `{ error: { code, message } }`，App 用 `AppException.fromDio` 读 `message` 显示。
+
+### 难点 4：Flutter 工程里踩到的实坑
+
+- **测试替身**：`flutter_secure_storage` 在 widget test 里没有平台实现。把存储抽成 `SessionStore` 接口（`SecureSessionStore` / `FakeSessionStore`，通过 provider override 注入），测试不碰系统安全存储。
+- **shared_preferences_android 2.5+ 要 NDK + CMake（要下 1GB 多）**：pubspec 里 `dependency_overrides: shared_preferences_android: 2.4.9` 绕开；以后升级插件要重新评估这条。
+- **Flutter 3.50 的 Android 构建要 NDK**：本机用 Android SDK 命令行装了 `ndk/28.2.13676358`（`android.exe sdk --sdk=D:\AndroidVirtualDevice install 'ndk/28.2.13676358'`；`sdkmanager` 的包名 / 入口都没成功）。NDK 约 713 MB，是构建环境成本，不是产品问题。
+- **Android 包名 / 应用名**：`applicationId`、`namespace` 从模板的 `com.example.blog_demo` 改成 `com.rongon.blog`；应用名 `Rongon's Blog`；`minSdk` 24（`flutter_secure_storage` 11 要求）。
+- **深链 Manifest**：`<intent-filter>` 里 `VIEW` + `DEFAULT` + `BROWSABLE`，`<data android:scheme="nognorapp" android:host="auth"/>`，Activity `launchMode="singleTop"`。
+- **Flutter Web 只能本地看界面**：Web 上没有自定义 scheme，登录只在 App 生效（Web 上点按钮提示「登录只支持 App」）。验收用 Chrome app 模式小窗（430×932 视口）+ 本地静态服务器打开 `build/web`。
+- **删掉了旧 Flask 时代的 UI**：昵称 + 密码登录、改服务端地址对话框；后端地址固定为线上 `https://www.nognor.com`。旧 Flask 代码保留在 `api/`、旧 Dart 代码移到 `_legacy_flask/`（不参与编译）；所以这个仓库的 GitHub 语言统计里还有 Python / TSQL，那是历史代码，不是现在线上跑的服务。
+
+### 难点 5：多端联调的先后次序
+
+- 先做后端接口（Express + PostgreSQL）并本地验证 → 再做 Flutter Web 预览验收 → 最后才打 APK 上真机测。反了的话（先打 APK）Web 一改又要重打。
+
+## 三、面试官会怎么问，你怎么答
+
+### 30 秒版
+
+> 「同一套后端、两个前端。Flutter 端文章跟 Web 同一份 Markdown 源，构建前生成 `posts.json` 打进包里，离线可读；登录因为 App 没有浏览器 Cookie，用系统浏览器走 GitHub OAuth，回调到自定义 scheme 深链、后端发一次性 code，App 拿 code 换 7 天 JWT 存 Android Keystore。评论是乐观更新：先上屏临时评论，失败回滚 + 恢复草稿；发送带 `clientId` 幂等键，数据库 `unique(user_id, client_id)` 兜重复。」
+
+### 常被追问
+
+- **为什么不把 token 直接放深链 URL？** URL 会进浏览器历史、系统日志；一次性 code 5 分钟有效、只用一次，服务端只存 sha256。
+- **为什么不用 WebView 登录 GitHub？** 第三方 OAuth 不建议放在嵌入式 WebView，原生 App 用系统浏览器 + 自定义 scheme（RFC 8252）；也避免在 WebView 里看不到真实地址栏。
+- **JWT 怎么存、过期怎么办？** Android Keystore（flutter_secure_storage），7 天；启动先信任本地会话再调 `/api/auth/me` 校验，401 才清，网络错误不清。
+- **文章为什么不走接口？** 9 篇 39 KB、不常变，打包进包可以离线读；Web 本身也是静态构建，没有文章表。真到几百篇再改接口。
+- **重复提交怎么防的？** 客户端 `clientId` + 数据库 `(user_id, client_id)` 唯一约束；服务端唯一冲突当成功返回。
+- **一套后端给多端用，跨域怎么处理？** Express 里 CORS 白名单：站点域名 + 本地 localhost/127.0.0.1；App 走 Bearer token 不走 Cookie，Web 走 httpOnly Cookie。
+- **Flutter 和 Web 共享什么？** 共享 content 源（Markdown）、后端接口、评论键 slug；不共享 UI 代码。
+
+## 四、当前状态（2026-12-19）
+
+- 已验证：`flutter analyze` 无问题；`flutter test` 64 条通过；`flutter build web` 成功；`flutter build apk --release` 成功，产物 `D:\FrontEnd\Program\flutter\dist\rongon-blog-release.apk`（62,211,847 字节，包名 `com.rongon.blog`，版本 1.0.0）。
+- 已知未完成：真机点 GitHub 登录，浏览器停在 `{"code":"UNKNOWN","message":"GitHub 登录没能完成，请再试一次。"}`。这是回调的兜底错误（换 token / 读 GitHub 用户 / 写 `users` 任一步失败都落到它）。同时 `GET https://www.nognor.com/api/comments?post=first-screen-is-not-first-measure` 返回 500 → 两者都指向**线上 PostgreSQL 还没应用 `db/schema.sql`（`users` / `comments` / `login_codes` 表不存在或连不上）**。处理：确认 EdgeOne PostgreSQL 已开通，在控制台「存储 → PostgreSQL → SQL 编辑器」执行 `Program2026/db/schema.sql`；再用 curl 验评论接口应回 200，登录应恢复。查根因：EdgeOne 控制台 → 日志服务 → 函数日志里搜 `[auth/github/callback]` 的报错。
+- 文章 / 首页 / 关于 / 我的 / 深浅色这些不用后端的部分不受影响。
+
+## 五、常用命令
+
+- 重新生成文章 JSON（在 `D:\FrontEnd\Program\flutter` 下）：`python tool/build_posts.py`
+- 静态检查与测试（在 `flutter/app` 下，本机 flutter 在 `D:\Flutter\bin\flutter.bat`）：`flutter analyze`、`flutter test`
+- Web 预览：`flutter build web --no-tree-shake-icons`，再用本地静态服务器打开 `app/build/web`
+- 打 APK：`powershell -File D:\FrontEnd\Program\flutter\tool\build-apk.ps1`（环境变量由脚本设好）
+- 深链测试（真机/模拟器）：`adb shell am start -W -a android.intent.action.VIEW -d "nognorapp://auth?code=test" com.rongon.blog`（只验证深链能到 App，code 会被后端拒）
