@@ -1345,3 +1345,5 @@ HTTPS 证书通常平台自动签发（Let's Encrypt 等）；如果要求 DNS �
 - SPA 深链接刷新 404 → 回退页
 - 接口报「不是 JSON」→ 其实是 404 回退到了 index.html
 - `.env` 提交进了 git → 密钥泄露
+---
+# Flutter
