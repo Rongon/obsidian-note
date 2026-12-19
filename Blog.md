@@ -1601,3 +1601,87 @@ pnpm dev:mp-weixin
 
 ---
 # RN
+
+> 同一个站点的第三个前端（**只做 Android**）。版式与交互以已验收的 Flutter 端为准，技术栈换成 Expo / React Native；文章随安装包打包、离线可读，登录 / 评论 / AI 聊天仍走同一套线上接口（`https://www.nognor.com/api`，EdgeOne Functions + PostgreSQL）。代码在 `D:\FrontEnd\Program\rn-blog`，独立仓库 `https://github.com/Rongon/blog-rn`（main，2026-12-20 已推送）。
+>
+> **现状（2026-12-20 凌晨）**：实现、Web 手机预览、Android release APK、x86_64 API 37 模拟器冒烟与文档已完成。`pnpm test` 12/12、`tsc --noEmit` 0、`expo lint` 0。**真实 GitHub 登录 → 发评论 → 删评论 → 退出 → 再登录恢复，留待真机由用户验收**；模拟器只验证到 GitHub 登录跳浏览器入口与假 code 深链回跳，不能写成已端到端通过。
+
+## 一、它解决的问题
+
+- 证明「一套后端、多个前端」：Vue 3 Web + Flutter + React Native + 微信小程序共用同一张 `users` / `comments` 表、同一组 `/api/...`。
+- 不重做设计：三端必须是同一个产品。RN 端把 Flutter 已验收的版式、交互、字号、颜色、字体、图标风格整套搬过来，只换技术栈。
+- 交付物：`rn-blog\release\blog-rn-1.0.0.apk`（107.3 MB；`com.rongon.blog.rn`，versionName 1.0.0，minSdk 24 / targetSdk 36 / compileSdk 37；arm64-v8a + armeabi-v7a + x86 + x86_64；debug 证书签的 release，仅供自用/演示，不能上架）。SHA-256 `b407d45fb45a164b44f23d11e13ca31c14cb7bea9ce788d0858496ed7b463baf`。
+- 仓库已包含：完整 `src/`、同源内容包 `src/data/content.json` + `assets/content/`（9 篇文章、15 个标签、41 张图、5.3 MB）、`assets/fonts/STSong.ttf`、`docs/`（37 张截图 + `VERIFICATION.md`）、12 个单测、图标生成脚本、预览服务器。
+
+## 二、技术栈与关键实现（对齐 Flutter 的地方与不同的地方）
+
+| 维度 | Flutter（已验收） | React Native（本次） |
+| --- | --- | --- |
+| 框架 / 语言 | Flutter 3.50.1 / Dart | Expo SDK 58.1.2、React Native 0.88.2、React 19.3.0、TypeScript 6、Expo Router 58、pnpm 11 |
+| 导航 | Navigator + 底部 `NavigationBar` 5 Tab | Expo Router 文件路由：`src/app/(tabs)/` 五个 Tab + 根 Stack；详情、项目详情、AI、auth 压在 Stack 上；Tab 用 JS Tabs 只为保证 Web 预览与真机同构 |
+| 主题 | `ThemeData` 两套 ColorScheme + `ui.theme_mode`（system → light → dark） | `src/theme/tokens.ts` 照 Flutter 取值（纸色/墨色/深色纸）、`theme.ts` zustand 三态 store，键名 `ui.theme_mode`、循环顺序一致；AsyncStorage 存偏好 |
+| 字体 | STSong 随 assets 打包 | 同一份 `assets/fonts/STSong.ttf`，`expo-font` `useFonts` 加载 |
+| 图标 | 旧版遗留 Flutter 默认 | 自己用 Pillow 画的 **React 原子图标**（纸色底 + 墨蓝），`scripts/make-icons.py` 生成 icon / adaptive foreground / monochrome / splash / favicon；不沿用 Flutter logo |
+| 内容 | `tool/build_posts.py` → `posts.json` | `scripts/build-content.mjs`：从 `Program2026/content/posts/*.md` + `public/images` + `flutter/app/assets/img`（Flutter 同款封面、题图、九宫格）生成 `content.json` / `images.ts` 并复制图片；派生纯段（和 Flutter 详情一致）与结构化 blocks |
+| 登录 | `url_launcher` + `app_links` + `flutter_secure_storage` | `expo-web-browser.openAuthSessionAsync`（系统浏览器）+ `expo-linking` 监听 + `src/app/auth.tsx` 路由兜底；`expo-secure-store` 存 `nognor.session`；同一个 `REDIRECT_URI=com.rongon.blog.rn://auth` |
+| 评论 | 乐观更新 + clientId 幂等 + 失败回滚 + 删除确认 + 401 清会话 | 同样的语义（`src/lib/comments.ts` / `comment-section.tsx` / `lib/auth.ts` 的 401 处理）；列表公开可读，未登录 UI 显示「评论需要先登录。」 |
+| AI | `dio` 流 + `SseParser` + `AiChatController` + `gpt_markdown` | `expo/fetch` 流 + 自写 `SseParser` / `Utf8StreamDecoder`（`lib/sse.ts`）+ zustand `useAiChatStore`（`lib/ai.ts`：单条 2000 字、最近 10 条、15s 连接超时 / 40s 空闲超时、停止/清空 generation 防迟到增量）+ `@ronradtke/react-native-markdown-display` 9.0.3 + 自定义 fence（Prism 高亮 + 复制代码，`expo-clipboard`） |
+| Web 预览 | 本地静态服务器，不可登录 | `expo export --platform web`（single）→ `serve-preview.mjs` 4174 端口，SPA 回落；浏览器点登录只提示「登录只支持 App。」，评论登录同样拦截 |
+
+### 难点与取舍
+
+- **RN 0.88 / Expo 58 的新架构**：默认 `newArchEnabled=true`、hermes、edge-to-edge、AGP 9、Gradle 9.4.1；不要按旧 SDK 的 API 写（例如 `expo-web-browser` / `expo-secure-store` 用法按 v58 文档核实）。所有 Expo 依赖由 `pnpm exec expo install` 按 SDK 解析，`pnpm-lock.yaml` 锁定。
+- **RNW 上 Image 忽略 `aspectRatio`**：首页题图一度被渲染成 430×1750；改成外层 View 设 `aspectRatio: 2`、Image 100% 填充，DOM 实测 430×215（Web 预览和真机同时受益）。
+- **Android 软键盘遮挡 AI 输入栏**：Expo SDK 58 默认 edge-to-edge，`KeyboardAvoidingView` 在 Android 用 `padding` 且 `keyboardVerticalOffset = 安全区底部 inset`；模拟器实测输入框 `[31,1389][877,1517]`、键盘顶 y=1520，键盘打开时发送成功且回复可见。Web 不加 behavior，行为不变。
+- **OAuth 深链隔离**：RN 用独立包名 `com.rongon.blog.rn` 和独立 scheme `com.rongon.blog.rn://auth`，与 Flutter 的 `com.rongon.blog` / `nognorapp://auth` 并存互不抢回调。`Program2026` 的 OAuth 白名单加了 RN scheme 并已上线：2026-12-20 01:47 实测无凭据请求 `/api/auth/github/login?redirect_uri=com.rongon.blog.rn%3A%2F%2Fauth` → 302 到 GitHub authorize，state Cookie target 为 RN；Flutter 仍 302、非法 scheme 仍 400。线上实测 `GET /api/comments?post=first-screen-30mb-to-1mb`（无 token）返回 200 + `Rongon/123`，`/api/auth/me` 无 token 返回 401。
+- **权限收敛**：第一版 APK 被库默认合并进 7 个非必要权限（`SYSTEM_ALERT_WINDOW`、`VIBRATE`、`ACCESS_NETWORK_STATE`、`READ/WRITE_EXTERNAL_STORAGE`、`USE_BIOMETRIC`、`USE_FINGERPRINT`）。用 `app.json` 的 `android.blockedPermissions` 移除后重新 prebuild/构建；最终 `aapt2 dump badging` 只剩 `INTERNET` 和 `com.rongon.blog.rn.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`（与 Flutter APK 的权限面一致）。
+- **评论区乐观更新**：临时项 `tmp-<clientId>` 先上屏，成功用服务端评论替换，失败移除并恢复草稿；删除先移除、失败恢复；`clientId` 幂等；401 清会话。匿名读列表、登录后可写，和 Web 后端契约一致（细节见 `rn-blog\README.md` 的接口表）。
+
+### 构建上的坑（都是构建环境，不是 App 问题）
+
+1. **CMake/Ninja 长路径死循环**：AGP 默认 CMake 3.22.1 自带 Ninja 1.10.2，在 Windows 上遇到 `node_modules/.pnpm/...` 超 260 字符路径时反复 `manifest 'build.ninja' still dirty / Re-running CMake`（实测卡住 `react-native-screens`、`react-native-worklets`）。按 Expo 官方修复（expo/expo#47377）在 `app.json` 的 `expo-build-properties` 固定 `android.cmakeVersion: "3.31.6"`；本机已 `sdkmanager "cmake;3.31.6"`。日志出现 `[ExpoRootProject] Overriding CMake version: 3.31.6` 后构建通过。**当前状态（2026-12-20 01:24/01:35）**：全量与增量 `assembleRelease` 均 `BUILD SUCCESSFUL`。
+2. **JDK 与 Gradle**：本机 `D:\JAVA\JDK\jdk-17` 的 `java.exe` 写任何文件都是 AccessDenied（PowerShell/Python 正常），Gradle 启动用 `JAVA_HOME=D:\AndroidStudio\jbr`（JBR 25.0.4.1）；编译用本地 Temurin JDK 17 toolchain `D:\Gradle\jdks\jdk-17.0.21.1+2`（自动下载卡 0 字节，改 TUNA 镜像 + 校验官方 sha256），构建参数 `-Dorg.gradle.java.installations.paths=... -Dorg.gradle.java.installations.auto-download=false`。
+3. **Gradle 9.4.1 发行包**：直连约 35 KB/s 卡住，华为云镜像同文件（官方 `.sha256` 校验一致）放入 `D:\Gradle\gradle-home-rn\wrapper\dists\gradle-9.4.1-bin\...`；新 Gradle home 用只读共享缓存 `GRADLE_RO_DEP_CACHE=D:\FrontEnd\Program\flutter\.gradle-home\caches`。
+4. **构建耗时**：首个全量构建约 49 分钟（含下载 NDK 27.1.12297006、Build-Tools 37）并首次失败于上面的 CMake 问题；修复后全量成功，权限收敛后增量重建 11m18s（清空过 android/ 触发重编），最终 KAV 修复增量 1m1s。`android/` 为 CNG 生成物（`.gitignore` 忽略），改原生配置只改 `app.json` 再 prebuild。
+5. **模拟器**：`D:\AndroidVirtualDevice\avd\blogdemo`（API 37 x86_64，2 GB RAM，软件 GPU）。用 `ANDROID_AVD_HOME`、`ANDROID_USER_HOME`、`ANDROID_EMULATOR_HOME` 全指 D 盘遵守 C 盘只读；冷启动时系统 UI 弹过一次 `System UI isn't responding`，点 Wait 即可，重启后不再出现；应用本身未崩溃。首次启动 Chrome 停留在 FirstRun 欢迎页，所以 emulator 没到 GitHub 授权页。
+
+## 三、验证记录（详见 `rn-blog\docs\VERIFICATION.md`）
+
+| 项 | 结果 | 怎么验的（2026-12-20 01:24–01:45） |
+| --- | --- | --- |
+| 单测 | **12 / 12 通过**（344 ms） | `pnpm test`（tsx + node:test；内容/筛选/分页/素材、相对时间、AppException、SseParser、UTF-8 流式） |
+| 类型 / Lint | `tsc --noEmit` exit 0；`expo lint` exit 0 | 最终代码上重跑；`expo-doctor` 不在仓库依赖里，没跑（明说） |
+| Web 导出 | exit 0 | `expo export --platform web --output-dir dist`，`dist` 更新到最终代码 |
+| APK | 最终 **112,516,671 bytes**，2026-12-20 01:35:44；SHA-256 `b407d45f...`；v2 签名通过；权限只剩 2 条 | `aapt2 dump badging`、`apksigner verify --verify --print-certs`（v1 false / v2 true / v3 等 false，debug 证书） |
+| Web 预览走查 | 全部通过（深色 + 浅色） | Chrome CDP 430×932：首页/文章/搜索+标签（Lighthouse→3 篇）/分类（旅行→1 篇）/分页 1→2/详情/评论只读/未登录登录提示/项目列表+详情/关于/我的/主题三态写入 localStorage/AI 真实流式（`Say hello...`→`你好，很高兴见到你！`） |
+| 模拟器冒烟（最终 APK） | 通过（除登录全链路） | 首页、文章、原生搜索 `Lighthouse`→3 篇、详情滚到底读真实评论（`评论 1`、`Rongon · 3 小时前`、`123`）、项目列表/详情、关于、我的、主题三态（content-desc 逐次核对：跟随系统→浅色→深色→跟随系统）；AI 空态、键盘打开发送 `Hi` 得回复、Markdown 代码块渲染、复制代码后按钮变「已复制」并出现系统剪贴板浮层；深链假 code 落 Mine 显示「登录码不对，请重新登录。」；点评论区 GitHub 登录调起 Chrome Custom Tab（浏览器 FirstRun 欢迎页） |
+| 真实登录/评论写入 | **未验证（留给用户真机）** | 模拟器 Chrome 未登录 GitHub；没有用用户凭据，也没向生产写入/删除任何评论 |
+
+截图索引：`rn-blog\docs\` 下 21 张 `preview-*.png` + 16 张 `emu-*.png`；`rn-blog\docs\VERIFICATION.md` 有逐项证据、当前状态、复现命令。
+
+## 四、未完成 / 已知限制（现状 2026-12-20 01:45）
+
+1. **真机验收未做**：用户此前说真机自己验收；RN 端本轮只到模拟器 + 线上只读/AI 实测。需要用户在真机点：GitHub 登录 → 回跳头像/昵称 → 发评论 → 删自己评论 → 退出 → 再登录一次确认 SecureStore 恢复。登录后的头像上传/评论写入/删除/退出未端到端跑过，不要写「已验收」。
+2. **iOS 不在范围**：只做 Android；Windows 没有 Xcode，代码按 RN 跨平台写法但 iOS 未构建、未验证。`android/`、`ios/` 不入库。
+3. **签名**：release 用 debug 证书（与 Flutter 同一做法，自用可行）；上架要另建正式 keystore 并改签名配置，本轮不做。
+4. **包体积**：112.5 MB，比 Flutter 82.2 MB 大约 30 MB；当前包含 4 个 ABI（为了让模拟器直接装 x86_64，不只 arm64），未做 ABI 裁剪/体积优化；不要靠删功能硬减。
+5. **AI 会话只存内存**：和 Flutter 一致，退出页面再进仍在，杀进程清空；未验证限流/错误流场景（只验证了真实成功流）。
+6. **`expo-doctor` 未装**：不伪造通过；静态门禁以 test/tsc/lint/export 为准。
+7. **图标**：新画的 RN 原子图标是目前意图（用户明确不要沿用 Flutter 默认图标）；以后要换品牌图标改 `scripts/make-icons.py` 重生成后 prebuild。
+
+## 五、交接与复现入口
+
+- 仓库：`D:\FrontEnd\Program\rn-blog`，remote `origin https://github.com/Rongon/blog-rn.git`，分支 `main`；最新提交 `c8ec4db`（线上 OAuth 白名单实测的文档补丁），实现提交 `93c3ec2`（2026-12-20 01:42 推送）。工作区干净，与 `origin/main` 同步。
+- 入口文档：`rn-blog\README.md`（栈、结构、命令、接口表、与 Flutter 对应表、已知限制）；`rn-blog\docs\VERIFICATION.md`（验证日期、结果、状态、截图索引、复现、环境变量）；`rn-blog\release\`（APK + SHA256SUMS，**gitignore**，不进仓库）；`HANDOFF-Flutter.md` 仍是 Flutter 端交接。
+- Web 预览（用户可见）：`cd D:\FrontEnd\Program\rn-blog; node scripts\serve-preview.mjs` → `http://127.0.0.1:4174`；建议 Chrome 430×932。预览服务是本地临时静态服务，用户不用时可关。
+- 改内容：`pnpm content`（读同级 `Program2026` 的 posts/public images 与 `flutter\app\assets\img`）。改代码后：`pnpm test` → `pnpm exec tsc --noEmit` → `pnpm exec expo lint` → `pnpm exec expo export --platform web`；改原生配置后 `pnpm exec expo prebuild --platform android --no-install` + Gradle。
+- 构建环境（本机最终成功配置）：`JAVA_HOME=D:\AndroidStudio\jbr`；`ANDROID_HOME=D:\AndroidVirtualDevice`；`GRADLE_USER_HOME=D:\Gradle\gradle-home-rn`；`GRADLE_RO_DEP_CACHE=D:\FrontEnd\Program\flutter\.gradle-home\caches`；`-Dorg.gradle.java.installations.paths=D:\Gradle\jdks\jdk-17.0.21.1+2 -Dorg.gradle.java.installations.auto-download=false`；`cmake;3.31.6` 已装。完整命令见 `rn-blog\docs\VERIFICATION.md` 第 9 节。
+
+## 六、自我审视：这次卡在哪、下次怎么更快
+
+- **最大的卡点不是代码，是构建环境**：Windows 长 node_modules 路径触发旧 Ninja 的 CMake 死循环，官方解（expo-build-properties 固定 `cmakeVersion: 3.31.6`）解决后全量构建才过；旧的 3.22.1 无法靠重试/清缓存绕过。以后搭 RN 构建机，第一条构建就直接配 CMake ≥3.31；并提前装 `cmake;3.31.6`。
+- **本机 JDK17 写盘异常**：`D:\JAVA\JDK\jdk-17\java.exe` 只能读不能写，Gradle toolchain 写锁文件失败；后来启动用 JBR 25，编译用本地校验过的 Temurin 17。新机器别复用这个坏 JDK，直接让 Gradle 用可写的 JDK17。
+- **下载慢就换同校验和的镜像**：Gradle wrapper、Temurin JDK17、Gradle 插件依赖都曾卡在官方源；每个文件都核对官方 sha256 后换华为云/TUNA 镜像，未降低完整性。下次优先让用户代为下载或提前授权，别干等。
+- **模拟器比真机慢得多**：软件 GPU + 2GB 内存会弹 System UI ANR、每次 i18n 操作数秒；验证用 `uiautomator dump` 的边界/文本比反复手工截图快。发现键盘遮挡是通过 uiautomator 边界量出（输入框底 y=1517、键盘顶 y=1520）；修法是教科书 KAV + insets，而不是凭感觉调 margin。
+- **质量门禁前移**：12 条单测 + tsc + lint 在每次改动后立即跑，最终 APK 再核对权限/签名/SHA；把「Web 预览过了 ≠ 真机过了」「模拟器过了 ≠ 真机验收过了」分开写进文档，没有把未验证项写成通过。
+- **遗留的小优化**（未做，按需）：裁掉 x86/armeabi ABI 缩包；`android-build-release.log` 与旧截图清理已在本地完成；`expo-doctor` 可以装成 devDependency 后纳入门禁；真机上可评估是否需要在登录按钮上显示更明显的 loading。没有做是因为不影响本轮验收，也不想为优化引入新风险。
