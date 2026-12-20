@@ -1673,7 +1673,7 @@ pnpm dev:mp-weixin
 
 ## 五、交接与复现入口
 
-- 仓库：`D:\FrontEnd\Program\rn-blog`，remote `origin https://github.com/Rongon/blog-rn.git`，分支 `main`；当前 `origin/main` = `9f9fdad`（Align AI code blocks with Flutter: highlight, language chip, icon copy，2026-12-20 14:25 左右推送）；此前实现提交 `93c3ec2` 和文档补丁 `0563a1c`。工作区干净，与 `origin/main` 同步。
+- 仓库：`D:\FrontEnd\Program\rn-blog`，remote `origin https://github.com/Rongon/blog-rn.git`，分支 `main`；当前 `origin/main` = `99460ff`（主修复 `9f9fdad`：Align AI code blocks with Flutter: highlight, language chip, icon copy；其后 `99460ff` 只微调验证文档里的测试耗时范围）。此前实现提交 `93c3ec2` 和文档补丁 `0563a1c`。工作区干净，与 `origin/main` 同步。
 - 入口文档：`rn-blog\README.md`（栈、结构、命令、接口表、与 Flutter 对应表、已知限制）；`rn-blog\docs\VERIFICATION.md`（验证日期、结果、状态、截图索引、复现、环境变量）；`rn-blog\release\`（APK + SHA256SUMS，**gitignore**，不进仓库）；`HANDOFF-Flutter.md` 仍是 Flutter 端交接。
 - Web 预览（用户可见）：`cd D:\FrontEnd\Program\rn-blog; node scripts\serve-preview.mjs` → `http://127.0.0.1:4174`；本机屏幕较小，实际 Chrome 窗口为 430×677（宽度是手机版 430），页面可滚动。预览服务是本地临时静态服务，用户不用时可关。
 - 改内容：`pnpm content`（读同级 `Program2026` 的 posts/public images 与 `flutter\app\assets\img`）。改代码后：`pnpm test` → `pnpm exec tsc --noEmit` → `pnpm exec expo lint` → `pnpm exec expo export --platform web`；改原生配置后 `pnpm exec expo prebuild --platform android --no-install` + Gradle。
