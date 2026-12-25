@@ -29,7 +29,10 @@
               "state": {
                 "file": "Blog.md",
                 "mode": "source",
-                "source": false
+                "source": false,
+                "backlinks": null,
+                "propertiesDisplay": null,
+                "inlineTitle": null
               },
               "icon": "lucide-file",
               "title": "Blog"
@@ -51,9 +54,60 @@
               "icon": "lucide-file",
               "title": "WorkExperience"
             }
+          },
+          {
+            "id": "97ba34354475d6b2",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "SKILLS.md",
+                "mode": "source",
+                "source": false,
+                "backlinks": null,
+                "propertiesDisplay": null,
+                "inlineTitle": null
+              },
+              "icon": "lucide-file",
+              "title": "SKILLS"
+            }
+          },
+          {
+            "id": "0a515f00d2fe7afc",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "MCP.md",
+                "mode": "source",
+                "source": false,
+                "backlinks": null,
+                "propertiesDisplay": null,
+                "inlineTitle": null
+              },
+              "icon": "lucide-file",
+              "title": "MCP"
+            }
+          },
+          {
+            "id": "72a27c00b3df5acd",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "AI.md",
+                "mode": "source",
+                "source": false,
+                "backlinks": null,
+                "propertiesDisplay": null,
+                "inlineTitle": null
+              },
+              "icon": "lucide-file",
+              "title": "AI"
+            }
           }
         ],
-        "currentTab": 2
+        "currentTab": 5
       }
     ],
     "direction": "vertical"
@@ -117,7 +171,7 @@
             "state": {
               "type": "outline",
               "state": {
-                "file": "WorkExperience.md",
+                "file": "AI.md",
                 "followCursor": false,
                 "showSearch": true,
                 "searchQuery": ""
@@ -233,28 +287,28 @@
       "obsidian-git:Open Git source control": false
     }
   },
-  "active": "3aaa4d5010cd7a28",
+  "active": "72a27c00b3df5acd",
   "lastOpenFiles": [
     "Blog.md",
+    "AI.md",
+    "MCP.md",
+    "SKILLS.md",
+    "WorkExperience.md",
     "Interview2026.md",
     "Blog.md~RFbad0b5.TMP",
     "Blog.md~RFba3d4e.TMP",
     "Blog.md~RFb9e56a.TMP",
     "Blog.md~RF332b357.TMP",
-    "WorkExperience.md",
     "file:D:/FrontEnd/Program/HANDOFF-Flutter.md",
     "Blog.md~RFd9d8dc.TMP",
-    "MCP.md",
     "Express.md",
     "Interview2026.md.bak",
     "Interview2026.md~RF11cb9a6.TMP",
     "Interview2026.md~RFbea089.TMP",
     "Interview2026.md~RFbe9389.TMP",
     "Interview2026.md~RF87a567.TMP",
-    "AI.md",
     "20261208234730637.png",
     "20261208231626302.png",
-    "SKILLS.md",
     "_tmp_back.md",
     "VueRouter.md",
     "_tmp_block.md",
