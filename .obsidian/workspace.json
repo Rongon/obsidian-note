@@ -15,7 +15,10 @@
               "state": {
                 "file": "Interview2026.md",
                 "mode": "source",
-                "source": false
+                "source": false,
+                "backlinks": null,
+                "propertiesDisplay": null,
+                "inlineTitle": null
               },
               "icon": "lucide-file",
               "title": "Interview2026"
@@ -107,7 +110,7 @@
             }
           }
         ],
-        "currentTab": 5
+        "currentTab": 2
       }
     ],
     "direction": "vertical"
@@ -171,7 +174,7 @@
             "state": {
               "type": "outline",
               "state": {
-                "file": "AI.md",
+                "file": "WorkExperience.md",
                 "followCursor": false,
                 "showSearch": true,
                 "searchQuery": ""
@@ -287,14 +290,14 @@
       "obsidian-git:Open Git source control": false
     }
   },
-  "active": "72a27c00b3df5acd",
+  "active": "3aaa4d5010cd7a28",
   "lastOpenFiles": [
     "Blog.md",
+    "Interview2026.md",
     "AI.md",
     "MCP.md",
     "SKILLS.md",
     "WorkExperience.md",
-    "Interview2026.md",
     "Blog.md~RFbad0b5.TMP",
     "Blog.md~RFba3d4e.TMP",
     "Blog.md~RFb9e56a.TMP",
