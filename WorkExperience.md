@@ -43,7 +43,7 @@
 ```tsx
 <Table
   virtual
-  scroll={{ x: 2000, y: 800 }} // 示例值：x 是总列宽、y 是可视区高度，按项目实际情况写
+  scroll={{ x: 2000, y: 800 }} // 示例值：x 是总列宽、y 是可视区高度
   columns={columns}
   dataSource={dataSource}
   rowKey="id"
