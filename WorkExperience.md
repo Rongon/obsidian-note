@@ -94,11 +94,44 @@ const columns = useMemo<ColumnsType<Row>>(() => [
 
 ##### 第 4 步：滚动不再改 state——把每帧的 React 工作量拿掉
 
+**改前（示意；字段名、事件按你项目里实际的替换）**：
+
+```tsx
+// ❌ 滚动里 setState，高亮行/滚动位置存在 state 里
+const [activeId, setActiveId] = useState<string>();
+
+<Table
+  rowClassName={(record) => (record.id === activeId ? 'row-active' : '')}
+  onScroll={(e) => {
+    // ...
+    setActiveId(/* 按滚动位置算出来的高亮行 */);
+  }}
+/>
+```
+
+**改后**：
+
+```tsx
+// ✅ 组件里不再为滚动/高亮写 state，onScroll 里也没有 setState
+<Table
+  columns={columns}
+  dataSource={dataSource}
+  rowKey="id"
+  // 其他 props 不变
+/>
+```
+
+```css
+/* 行高亮交给 CSS :hover，不经过 React 的更新循环 */
+.ant-table-tbody > tr:hover > td {
+  background: #e6f4ff;
+}
+```
+
 **做法**：
 
-- 把滚动事件里为了高亮/记录滚动位置而写的 `setState` 删掉；
-- 行高亮改用纯 CSS `:hover`，交给浏览器的绘制，不进 React 的更新循环；
-- 确实需要读滚动位置时，用 `requestAnimationFrame` 把多次事件合并成一帧一次（只读、不 `setState`）。
+- 把滚动事件里为了记录滚动位置/驱动高亮而写的 `setState` 删掉（连同只为它存在的 state 一起删）；
+- 行高亮改用纯 CSS `:hover`，交给浏览器的绘制，不进 React 的更新循环。
 
 **为什么**：滚动事件一秒触发几十次；每次 `setState` 都要走完 render → diff → commit 整条链路，还会连带样式和布局计算。而滚动本身是浏览器合成阶段的事，不该拖着 React 每帧重跑。
 
@@ -148,7 +181,7 @@ const columns = useMemo<ColumnsType<Row>>(() => [
 | 行虚拟滚动              | **节点数量**          | 只挂可视区 + 缓冲的几十行（400 行 → 约 30 行），2 万单元格降到约 1,500；滚动时改偏移层的 `translateY`，不重建整张表；只有可视窗口跨行时才替换那几十行子节点                                                                                         |
 | 列定义 `useMemo`      | **无效更新的范围**       | React 判断「子组件要不要重渲染」比的是 props **引用**，不是内容。每次 render 新建 `columns` 数组 → 引用变了 → 所有单元格全部重渲染，虚拟滚动等于白做。缓存后引用稳定，只有值真变了的单元格才更新                                              |
 | `shouldCellUpdate` | **单元格级的短路**       | 在组件 `memo` 之上再给一次判断：拿到这一格的新旧 `record` 做比较，没变就直接跳过 render，把优化粒度从「行」下沉到「单元格」                                                                                                       |
-| 滚动不改 state         | **每帧的 React 工作量** | 滚动事件一秒触发几十次，每次 `setState` 都要走完 render → diff → commit 整条链路，还会连带后续的样式与布局计算。高亮改用 CSS `:hover`，交给浏览器的绘制阶段，不进 React 的更新循环；必须读滚动位置时用 `requestAnimationFrame` 把多次合并成一帧一次 |
+| 滚动不改 state         | **每帧的 React 工作量** | 滚动事件一秒触发几十次，每次 `setState` 都要走完 render → diff → commit 整条链路，还会连带后续的样式与布局计算。高亮改用 CSS `:hover`，交给浏览器的绘制阶段，不进 React 的更新循环 |
 | 明细改抽屉              | **行高的确定性**        | 虚拟列表的定位公式是 `offsetTop = index × rowHeight`。行内展开会让行高变成变量，就必须真实测量每一行（测量会触发 reflow），一旦估算错位，滚动就会跳。抽屉把「可变高度」移出表格，行高恒为定值，公式直接成立，位移还能用 `transform` 走合成层                   |
 
 ---
