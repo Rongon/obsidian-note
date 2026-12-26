@@ -110,7 +110,7 @@
             }
           }
         ],
-        "currentTab": 5
+        "currentTab": 2
       }
     ],
     "direction": "vertical"
@@ -174,7 +174,7 @@
             "state": {
               "type": "outline",
               "state": {
-                "file": "AI.md",
+                "file": "WorkExperience.md",
                 "followCursor": false,
                 "showSearch": true,
                 "searchQuery": ""
@@ -290,8 +290,9 @@
       "obsidian-git:Open Git source control": false
     }
   },
-  "active": "72a27c00b3df5acd",
+  "active": "3aaa4d5010cd7a28",
   "lastOpenFiles": [
+    "AI.md",
     "20261226155516699.png",
     "20261226155238630.png",
     "20261226154351069.png",
@@ -299,7 +300,6 @@
     "WorkExperience.md",
     "Blog.md",
     "Interview2026.md",
-    "AI.md",
     "MCP.md",
     "SKILLS.md",
     "Blog.md~RFbad0b5.TMP",
@@ -337,7 +337,6 @@
     "20261103174405695.png",
     "20261103174345548.png",
     "20261103174304908.png",
-    "20261103174232858.png",
     "未命名.canvas"
   ]
 }
