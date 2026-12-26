@@ -110,7 +110,7 @@
             }
           }
         ],
-        "currentTab": 2
+        "currentTab": 5
       }
     ],
     "direction": "vertical"
@@ -174,7 +174,7 @@
             "state": {
               "type": "outline",
               "state": {
-                "file": "WorkExperience.md",
+                "file": "AI.md",
                 "followCursor": false,
                 "showSearch": true,
                 "searchQuery": ""
@@ -290,14 +290,14 @@
       "obsidian-git:Open Git source control": false
     }
   },
-  "active": "3aaa4d5010cd7a28",
+  "active": "72a27c00b3df5acd",
   "lastOpenFiles": [
+    "WorkExperience.md",
     "Blog.md",
     "Interview2026.md",
     "AI.md",
     "MCP.md",
     "SKILLS.md",
-    "WorkExperience.md",
     "Blog.md~RFbad0b5.TMP",
     "Blog.md~RFba3d4e.TMP",
     "Blog.md~RFb9e56a.TMP",
