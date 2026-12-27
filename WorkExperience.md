@@ -74,6 +74,53 @@ const columns = useMemo<ColumnsType<Row>>(() => [
 
 **注意点**：依赖必须写全，漏了会拿到旧闭包；列定义里用了每次 render 新建的回调，就用 `useCallback` 包一下，或者把静态列提到组件外做常量。
 
+**"每次 render 新建的回调"是什么意思，看代码**：
+
+```tsx
+// ❌ 反例：handleEdit 写在组件里、没用 useCallback
+function UserTable({ users }: { users: Row[] }) {
+  const [editing, setEditing] = useState<Row | null>(null);
+
+  // 组件每次 render 都会重新创建这个函数 → 引用每次都变
+  const handleEdit = (record: Row) => setEditing(record);
+
+  const columns = useMemo<ColumnsType<Row>>(() => [
+    { title: '姓名', dataIndex: 'name' },
+    { title: '操作', render: (_, record) => <a onClick={() => handleEdit(record)}>编辑</a> },
+  ], [handleEdit]);
+  // handleEdit 变了 → useMemo 重算 → columns 又是新数组 → 等于没缓存
+}
+```
+
+```tsx
+// ✅ 改法一：会变的东西用 useCallback 固定引用；永远不变的列提到组件外
+// 组件外：纯静态、不依赖组件 state/props 的列，只创建一次
+const baseColumns: ColumnsType<Row> = [
+  { title: '姓名', dataIndex: 'name' },
+  { title: '手机号', dataIndex: 'phone' },
+];
+
+function UserTable({ users }: { users: Row[] }) {
+  const [editing, setEditing] = useState<Row | null>(null);
+
+  // setEditing 是 useState 的 setter，React 保证它的引用永远不变 → 依赖写 []
+  const handleEdit = useCallback((record: Row) => setEditing(record), []);
+
+  const columns = useMemo<ColumnsType<Row>>(
+    () => [
+      ...baseColumns,
+      { title: '操作', render: (_, record) => <a onClick={() => handleEdit(record)}>编辑</a> },
+    ],
+    [handleEdit],
+  );
+  // ...
+}
+```
+
+- 回调里用到会变的东西（`editing`、权限 `canEdit` 等）就别硬写 `[]`，把它放进 `useCallback` 的依赖：`useCallback((record) => ..., [canEdit])`。`canEdit` 变了 → `handleEdit` 变 → `columns` 重算，这是**该重算**；`canEdit` 不变时引用稳定，`columns` 就不重算。
+- 组件外的常量、`import` 进来的工具函数：引用本来就稳定，不用放进依赖。
+- `columns` 里的 `render: (_, record) => ...` 只会随 `useMemo` 重算时新建，不影响；会坑人的是组件函数体里 `const handleEdit = ...` 这种每次 render 都新建的函数/对象/数组。
+
 >有个表 400 多行，是从 Excel 导进来的，一展开页面直接卡死。我做了 5 件事：
 > 第一步我先开启了 antd Table 的 virtual 属性，配合`scroll.x` 和 `y`，把表体换成虚拟列表，只渲染可视区那几十行 + 缓冲；滚动时变的是偏移层的 `translateY`，不重建整张表的 DOM。
 > 
