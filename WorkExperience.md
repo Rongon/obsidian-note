@@ -207,7 +207,6 @@ const [activeId, setActiveId] = useState<string>();
 - **难在每一步都要讲得出"为什么有效"**：列定义引用 → `Object.is`；滚动 `setState` → render/diff/commit；行高 → `offsetTop = index × rowHeight` 与测量 reflow；位移 → `translateY` 走合成层。不是背 API，是能解释因果。
 - **难在有取舍**：抽屉是改交互，固定行高意味着不能行内展开，`shouldCellUpdate` 增加了按列维护比较函数的成本，`useMemo` 依赖漏了会出 bug。
 - **一句话总结**：我把"一展开就卡死"这个笼统的现象，拆成了四个可验证的原因，再用五招分别解决，最后用 DOM 节点数从 2 万+ 降到约 1,500 证明有效。
-
 ---
 **为什么这样处理就好了（原理）**
 
