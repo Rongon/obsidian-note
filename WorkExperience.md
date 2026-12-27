@@ -74,24 +74,6 @@ const columns = useMemo<ColumnsType<Row>>(() => [
 
 **注意点**：依赖必须写全，漏了会拿到旧闭包；列定义里用了每次 render 新建的回调，就用 `useCallback` 包一下，或者把静态列提到组件外做常量。
 
-**"每次 render 新建的回调"是什么意思，看代码**：
-
-```tsx
-// ❌ 反例：handleEdit 写在组件里、没用 useCallback
-function UserTable({ users }: { users: Row[] }) {
-  const [editing, setEditing] = useState<Row | null>(null);
-
-  // 组件每次 render 都会重新创建这个函数 → 引用每次都变
-  const handleEdit = (record: Row) => setEditing(record);
-
-  const columns = useMemo<ColumnsType<Row>>(() => [
-    { title: '姓名', dataIndex: 'name' },
-    { title: '操作', render: (_, record) => <a onClick={() => handleEdit(record)}>编辑</a> },
-  ], [handleEdit]);
-  // handleEdit 变了 → useMemo 重算 → columns 又是新数组 → 等于没缓存
-}
-```
-
 ```tsx
 // ✅ 改法一：会变的东西用 useCallback 固定引用；永远不变的列提到组件外
 // 组件外：纯静态、不依赖组件 state/props 的列，只创建一次
@@ -120,16 +102,6 @@ function UserTable({ users }: { users: Row[] }) {
 - 回调里用到会变的东西（`editing`、权限 `canEdit` 等）就别硬写 `[]`，把它放进 `useCallback` 的依赖：`useCallback((record) => ..., [canEdit])`。`canEdit` 变了 → `handleEdit` 变 → `columns` 重算，这是**该重算**；`canEdit` 不变时引用稳定，`columns` 就不重算。
 - 组件外的常量、`import` 进来的工具函数：引用本来就稳定，不用放进依赖。
 - `columns` 里的 `render: (_, record) => ...` 只会随 `useMemo` 重算时新建，不影响；会坑人的是组件函数体里 `const handleEdit = ...` 这种每次 render 都新建的函数/对象/数组。
-
->有个表 400 多行，是从 Excel 导进来的，一展开页面直接卡死。我做了 5 件事：
-> 第一步我先开启了 antd Table 的 virtual 属性，配合`scroll.x` 和 `y`，把表体换成虚拟列表，只渲染可视区那几十行 + 缓冲；滚动时变的是偏移层的 `translateY`，不重建整张表的 DOM。
-> 
-> 然后 400+ 行的行节点只剩可视区那几十行；滚动范围由"总行数 × 行高"的总高度撑出来。
-> 
-> 但它**只虚拟化行，不虚拟化列**——每行里约 50 个单元格照常渲染；`columns` 每次新建、滚动时 `setState`、行内展开把行高变成变量。
-> 
-> 然后
-
 ##### 第 3 步：给列加 `shouldCellUpdate`——把优化粒度从"行"下沉到"单元格"
 
 ```tsx
@@ -145,10 +117,9 @@ function UserTable({ users }: { users: Row[] }) {
 **为什么**：行级 `memo` 只能按行比较——同一行里改了 A 列，B 列的单元格也跟着 render。`shouldCellUpdate` 是列级回调，能拿到新老 `record`，让"这一格的数据没变就直接跳过"。
 
 **效果**：真正变了的单元格才 render。第 2 步管"列定义引用不变"，这一步管"单元格内容没变就不进 render"。
-
 ##### 第 4 步：滚动不再改 state——把每帧的 React 工作量拿掉
 
-**改前（示意；字段名、事件按你项目里实际的替换）**：
+**改前**：
 
 ```tsx
 // ❌ 滚动里 setState，高亮行/滚动位置存在 state 里
@@ -190,6 +161,17 @@ const [activeId, setActiveId] = useState<string>();
 **为什么**：滚动事件一秒触发几十次；每次 `setState` 都要走完 render → diff → commit 整条链路，还会连带样式和布局计算。而滚动本身是浏览器合成阶段的事，不该拖着 React 每帧重跑。
 
 **效果**：滚动时业务组件不再触发 re-render，掉帧的另一个根因被拿掉；视觉上的位移由虚拟列表内部通过 `translateY` 走合成层。
+
+>有个表 400 多行，是从 Excel 导进来的，一展开页面直接卡死。我做了 5 件事：
+> 第一步我先开启了 antd Table 的 virtual 属性，配合`scroll.x` 和 `y`，把表体换成虚拟列表，只渲染可视区那几十行 + 缓冲；滚动时变的是偏移层的 `translateY`，不重建整张表的 DOM。
+> 
+> 然后 400+ 行的行节点只剩可视区那几十行；滚动范围由"总行数 × 行高"的总高度撑出来。
+> 
+> 但它**只虚拟化行，不虚拟化列**——每行里约 50 个单元格照常渲染；`columns` 每次新建、滚动时都 `setState`、行内展开把行高变成变量。
+> 
+> 然后我把原来写在组件函数体里、每次 render 都 `const columns = [...]` ，改成 `useMemo`。依赖里把列定义真正用到的东西写全；列定义里用了每次 render 新建的回调，就用 `useCallback` ，并且把静态列提到组件外做常量。这一整步针对列进行了优化。
+> 
+> 然后给列加 `shouldCellUpdate`，自定义单元格渲染时机。在渲染开销大的列上，只比较这一列真正用到的字段；如果返回 `false`，antd 就跳过这个单元格的 render。
 
 ##### 第 5 步：行内展开明细改成右侧 Drawer——用交互换"定位确定"
 
