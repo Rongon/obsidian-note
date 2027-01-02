@@ -163,30 +163,7 @@
 ## 工具调用
 
 - Function calling：请求带 `tools:[{type:"function",function:{name,description,parameters(JSON Schema)}}]`；模型返回 `tool_calls`（函数名 + arguments JSON），**不执行**。
-- 客户端执行函数 → 结果以 `role:"tool"`（带 `tool_call_id`）放回 messages → 再请求模型 → 模型继续回答；可循环。
-- `tool_choice`：`auto`（默认）/ `none` / 指定函数；`parallel_tool_calls` 控制并行调用多个工具。
-- 流式：`delta.tool_calls` 按 `index` 拼（`id`、`function.name`、`function.arguments` 分段到达）。
-- 排障：模型不调工具→看 description/Schema/`tool_choice`/温度；arguments JSON 不合法→看 schema 与模型；漏回 tool 结果 → 上下文不完整。
 - **MCP** 是应用侧接工具的协议；function calling 是模型侧能力——两个层次。
-
-## 多模态
-
-- 多模态 = 文本、图片、音频、视频等一起输入或输出；OpenAI 兼容接口最常见是**视觉**（图片输入）和**语音**（转写/TTS）。
-- 图片两种传法：公网 URL，或 base64 data URL `data:image/jpeg;base64,…`；`image_url.detail`（`auto`/`low`/`high`）控制分辨率/视觉 token 成本。
-- 视觉 token 按图块计费，图越大/越清晰越贵。
-- 音频：Whisper 转写、TTS；实时语音走 WebSocket/WebRTC。
-- 文档/PDF：部分接口直接收 PDF 由模型解析，或先 OCR/文本抽取。
-- 排障：图片 URL 404/需要鉴权、base64 缺前缀、格式/大小/分辨率不支持 → 400 或上游报错；流式输出仍是 text chunk。
-
-## 配额与限流
-
-- **配额/额度**：余额、可用 token/请求数、免费额度、渠道配额；用完直接拒（`insufficient_quota` 等）。
-- **限流**：按 RPM（每分钟请求数）、TPM（每分钟 token 数）、RPD/TPD 等维度，按 key/账号/模型分别算。
-- **429 两种含义**：`rate_limit_exceeded`（超速，等一等重试）vs `insufficient_quota`（额度/余额问题，重试没用，要充值）。
-- 响应头常见 `x-ratelimit-limit-*`、`x-ratelimit-remaining-*`、`x-ratelimit-reset-*`、`retry-after`。
-- 中转站还要受**上游渠道**的 TPM/并发限制：自己没超但通道超了也会 429/5xx。
-- 处理：指数退避 + 抖动、尊重 `Retry-After`、降并发、切模型/渠道兜底、预估 token 提前限。
-- **并发（concurrency）≠ 速率（rate）**；配额（钱/额度）≠ 限流（速度）。
 ---
 # 调试与问题定位
 
