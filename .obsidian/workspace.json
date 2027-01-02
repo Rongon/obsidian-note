@@ -59,7 +59,7 @@
             }
           }
         ],
-        "currentTab": 2
+        "currentTab": 1
       }
     ],
     "direction": "vertical"
@@ -123,7 +123,7 @@
             "state": {
               "type": "outline",
               "state": {
-                "file": "WorkExperience.md",
+                "file": "Blog.md",
                 "followCursor": false,
                 "showSearch": true,
                 "searchQuery": ""
@@ -239,14 +239,15 @@
       "obsidian-git:Open Git source control": false
     }
   },
-  "active": "3aaa4d5010cd7a28",
+  "active": "c55d575e5b0772a5",
   "lastOpenFiles": [
+    "WorkExperience.md",
+    "WorkExperience.md~RF6e80586.TMP",
     "AI.md",
     "MCP.md",
     "SKILLS.md",
     "Blog.md",
     "Tokease.md",
-    "WorkExperience.md",
     "Interview2026.md",
     "WorkExperience.md~RFe2793b.TMP",
     "20261226155516699.png",
@@ -263,7 +264,6 @@
     "Interview2026.md.bak",
     "Interview2026.md~RF11cb9a6.TMP",
     "Interview2026.md~RFbea089.TMP",
-    "Interview2026.md~RFbe9389.TMP",
     "20261208234730637.png",
     "20261208231626302.png",
     "_tmp_back.md",
@@ -282,7 +282,6 @@
     "_bak2.md",
     "_bak_before_redo.md",
     "_archive/InterviewQuestion-2026-11-04.md",
-    "_o.md",
     "20261103175032211.png",
     "20261103174405695.png",
     "20261103174345548.png",
