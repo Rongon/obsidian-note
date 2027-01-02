@@ -40,7 +40,7 @@
 1. 用 DevTools 的 **Network 面板**看瀑布图：哪些请求最大、最慢、最多；
 2. 用 **Lighthouse** 跑一次，看它直接指出的问题（未压缩的资源、过大的图片、未使用的 JS）；
 3. 找到**占比最大的那一项**先动它，其余先不管；
-4. 改一项、测一次、记录一次（具体怎么记录见重难点 5）。
+4. 改一项、测一次、记录一次（具体怎么记录见 2.2）。
 
 ---
 #### 难点 2：12 项优化
@@ -695,173 +695,7 @@ A：「知道。v-html 等价于 innerHTML，风险是注入的 HTML 里可以�
 A：「前者是构建时就确定并打包进来，后者是运行时请求。前者能被构建工具分析优化、也不用多发请求；代价是文章改了要重新构建部署。」
 
 ---
-## 2.5 列表页复合筛选与 URL 状态同步
-
-### 一、它解决的问题（场景）
-
-博客的列表页要支持四件事：**分类**、**标签**、**关键词搜索**、**分页**，用户可以任意组合它们。
-
-**普通写法**是把这些筛选状态放在组件里：
-
-```js
-const category = ref('all')
-const keyword = ref('')
-const page = ref(1)
-```
-
-点一下筛选就改 `ref` 再发请求。看起来完全没问题，但它会带来三个用户能亲眼看到的问题：
-
-1. **刷新就没了**：你筛选到「Vue 分类、第 3 页」，按一下 F5，全部回到默认状态。
-2. **链接发不出去**：想把「Vue 分类第 3 页」发给同事或面试官，地址栏永远是 `/posts`，对方打开的只是第一页。
-3. **浏览器后退是错乱的**：点后退不会回到上一次的筛选结果，而是直接离开列表页——因为筛选这件事**从来没有进过历史记录**。
-
-这三个问题的根是同一个：**筛选状态只活在内存里，没有落到 URL 上。**
-
-**正确写法**：把筛选状态全部写进 URL query，例如
-
-```
-/posts?category=vue&tag=performance&q=白屏&page=3
-```
-
-用户每点一次筛选，本质上就是**改了一次 URL**；页面显示什么，完全由这一串参数决定。这就是「单一数据源」。
-
----
-### 二、技术难点到底在哪
-
-#### 难点 1：URL 是唯一真相源（一切的根）
-
-**最容易犯的错**是「半迁移」——URL 里有一份 query，组件里还留着一份 `ref`。两份状态必须手动同步，早晚不一致：用户点后退，URL 变回去了，但 `ref` 没变，页面显示的还是旧筛选。
-
-**正确做法**：组件里**不允许再存一份**，一切从 `route.query` 派生。
-
-```ts
-const filters = computed(() => ({
-  category: (route.query.category as string) ?? 'all',
-  tag: (route.query.tag as string) ?? '',
-  q: (route.query.q as string) ?? '',
-  page: Number(route.query.page ?? 1) || 1,
-}))
-
-function loadPosts(f: typeof filters.value) {
-  return fetchPosts(f)
-}
-
-watch(filters, loadPosts, { immediate: true })
-```
-
-写入也只有一个入口：改 URL。**UI 是 URL 的纯函数。**
-
----
-#### 难点 2：`router.push` 不会帮你合并 query
-
-**反直觉但必须记住**：`router.push({ query: { page: 2 } })` **不会**把现有的 query 合并进来，其他参数会被整个丢掉。
-
-也就是说，如果当前地址是 `/posts?category=vue`，你想翻到第 2 页而只写了 `{ query: { page: 2 } }`，结果会是 `/posts?page=2`——**分类被清空了**。
-
-所以每次导航都要基于当前 query 构造完整的新 query：
-
-```ts
-router.push({ query: { ...route.query, page: 2 } })
-```
-
-这不是我瞎说：vue-router 官方仓库里就有人因为这个行为，被迫写了一个 `useQueryManager` 来统一管理。
-
-**更好的做法是「全站只留一个出口」**：封装 `updateQuery(patch)`，任何地方改筛选都走它，不在各个组件里各写一遍 `router.push`。
-
-```ts
-function updateQuery(patch: Record<string, string | number | undefined>) {
-  const next: Record<string, any> = { ...route.query, ...patch }
-
-  // 1. 空值不进 URL，保持地址栏干净
-  Object.keys(next).forEach(k => {
-    if (next[k] === '' || next[k] === undefined || next[k] === null) delete next[k]
-  })
-
-  // 2. 改的是筛选条件（不是翻页）→ 分页必须回到第 1 页
-  if (!('page' in patch)) delete next.page
-
-  router.push({ query: next })
-}
-```
-
----
-#### 难点 3：`push` 还是 `replace` —— 别把历史记录弄脏
-
-浏览器的历史记录是留给「用户可能想回退的那一步」的。
-
-搜索框如果每敲一个字就 `push`，输入「性能优化」四个字就会留下四条历史记录，用户想退出列表页要按十几次后退——体验直接崩。
-
-所以规则要分开：
-
-| 操作 | 用哪个 | 为什么 |
-|---|---|---|
-| 点分类 / 点标签 | `push` | 一次明确的操作，用户可能想退回到上一个分类 |
-| 翻页 | `push` | 同上，翻页也是一步独立操作 |
-| 搜索框输入 | `replace` + 防抖 | 连续输入的中间态，每个字都记一条会让后退按钮变得没用 |
-
-`router.replace({ query })` 和 `router.push({ query, replace: true })` 是等价的，官方文档明确写了这一点。
-
----
-#### 难点 4：改筛选条件必须重置分页（真实边界 bug）
-
-这是最容易被忽略、但一定会发生的边界 bug。
-
-**场景**：你在第 5 页，点了一个只有 2 页的分类。筛选是在浏览器里算的（`postService` 先 `filter` 再 `slice`），但 `page=5` 没跟着变——`Math.min(Math.max(1, page), totalPages)` 会把 5 夹回 2，于是你看到的是「第 2 页」；如果没有这层夹取，`slice(start, start + pageSize)` 直接切出空数组，页面显示「暂无文章」。两种表现都是错的：用户点新分类，期望的是回到第 1 页。
-
-**规则**：**筛选条件变化时必须把 `page` 重置为 1**；反过来，**翻页时不能重置其他筛选条件**。
-
-这两条是同一件事的两面，都要收在 `updateQuery()` 里靠「这次是谁变了」来判断，而不是散落到各个组件里各写一遍。
-
----
-#### 难点 5：竞态——先点的请求后回来（最硬的一条）
-
-**场景**：用户快速点「Vue」再点「React」。
-
-- 第一个请求（Vue）发出去了，耗时 800ms
-- 第二个请求（React）也发出去了，耗时 100ms，先回来，渲染 React 列表 ✅
-- **800ms 后，Vue 的响应才回来，把 React 的结果覆盖成了 Vue** ❌
-
-此时地址栏明明是 `category=react`，页面上却是 Vue 的文章——**URL 和数据不一致了**。而且这个问题在本地几乎不会出现（接口都是几毫秒），一上线、或面试官在慢网络下点两次，它就冒出来了。这是影响用户使用体验的高危项。
-
----
-两种解法，建议一起用：
-
-1. **AbortController 真取消**：发新请求前先把上一个掐掉，axios 通过 `signal` 支持。
-2. **自增序号兜底**：每次请求记住自己的序号，回来时只有「我还是最新那次」才允许写结果。
-
-```ts
-let controller: AbortController | null = null
-let seq = 0
-
-async function loadPosts() {
-  controller?.abort()                 // 掐掉上一次还没回来的请求
-  controller = new AbortController()
-
-  const my = ++seq
-  const res = await axios.get('/api/posts', {
-    params: filters.value,
-    signal: controller.signal,
-  })
-  if (my !== seq) return              // 不是最新的一次，结果直接丢弃
-  posts.value = res.data
-}
-```
-
-**面试里的说法**：「这里有个竞态：快速切换筛选条件时，先发的请求可能后返回，把新结果覆盖掉，导致 URL 和页面数据不一致。我用两条措施——请求序号用来丢弃过期响应，`AbortController` 用来真正取消上一个请求。这是 URL 驱动状态下必然会遇到的并发问题。」
-
----
-#### 难点 6：默认值与非法参数
-
-三个细节，都很实用。
-
-**（1）默认值不进 URL。** 分类为「全部」、页码为 1 时，不要把它们写进地址栏，否则 URL 会变成 `/posts?category=&tag=&q=&page=1` 这种又长又丑的东西。干净的目标就是 `/posts`。判断基准是「这个值是不是默认值」，是就不放进 query。
-
-**（2）非法参数要防御。** 访客可以直接手改地址栏：`?page=abc` 会算出 `NaN`，`?page=-1`、`?page=999` 都超出范围。做法是读到非法值时回退到默认值，并用 `router.replace` 把地址栏纠正回来，而不是把错误状态留在 URL 里。
-
-**（3）顺带一个类型坑。** `route.query.xxx` 的类型是 `string | null | (string | null)[]`（因为 `?tag=a&tag=b` 是合法的）。只做单选时，读取要处理掉数组的情况，别在运行时意外拿到数组。
-
----
-## 2.6 从 Supabase 迁到自建后端：Node 函数 + PostgreSQL + GitHub OAuth
+## 2.5 从 Supabase 迁到自建后端：Node 函数 + PostgreSQL + GitHub OAuth
 
 ### 一、它解决的问题
 
@@ -870,7 +704,7 @@ async function loadPosts() {
 - **学不到东西**：接口、数据库、鉴权全被 SDK 接住了，面试里被问「后端怎么做的」答不出自己写的部分。
 - **免费版会休眠**：7 天没有请求就暂停，要靠定时任务定期 ping 保活。
 
-所以迁到自己的后端：前端不变，接口从 Supabase SDK 换成同源的 `/api/...`；服务端是一个 Node 函数（Express），数据库是 PostgreSQL（用的是 Supabase 托管的 PostgreSQL，只当数据库；EdgeOne Makers 内置的 PG 审批一直没过，留作备选）。
+所以迁到自己的后端：前端不变，接口从 Supabase SDK 换成同源的 `/api/...`；服务端是一个 Node 函数（Express），数据库是 PostgreSQL。2026-12-21 起主库换成 EdgeOne Makers 内置 PostgreSQL（@edgeone/makers-pg 的 HTTPS Data API，`MY_PG_*` 优先），原来 Supabase 托管的 PostgreSQL 降为回退（没配 `MY_PG_*` 时才用 `SUPABASE_*`）；两处都只当数据库用。原 Supabase 免费项目的保活定时任务已删（2026-12-22）。
 
 ### 二、技术难点到底在哪
 
@@ -891,7 +725,7 @@ GitHub OAuth 的完整流程：
 
 #### 难点 3：权限从数据库（RLS）搬到代码里
 
-上一版靠 Supabase 的 RLS（行级安全）在数据库层挡越权：读公开、写要登录、只删自己的。迁到自己后端后，Express 用服务端密钥经 Supabase 的 Data API（PostgREST）访问数据库（密钥可以绕过 RLS；另外还要在 `db/schema.sql` 里给 `service_role` 补齐表的 GRANT，否则报 `42501`），那三条规则就没了——**必须重新写回 Express 里**：每个写接口先取当前用户，`insert` 时 user_id 取自登录态而不是请求体，`delete` 的条件带 `user_id = 当前用户`。
+上一版靠 Supabase 的 RLS（行级安全）在数据库层挡越权：读公开、写要登录、只删自己的。迁到自己后端后，Express 用服务端密钥访问数据库（主库走 `@edgeone/makers-pg` 的 Data API；回退路径走 Supabase 的 PostgREST，密钥可以绕过 RLS；`db/schema.sql` 里要给 `service_role` 补齐表的 GRANT，否则报 `42501`），那三条规则就没了——**必须重新写回 Express 里**：每个写接口先取当前用户，`insert` 时 user_id 取自登录态而不是请求体，`delete` 的条件带 `user_id = 当前用户`。
 
 #### 难点 4：幂等与限流靠数据库约束兜底
 
@@ -905,9 +739,36 @@ GitHub OAuth 的完整流程：
 
 ### 三、面试怎么说（30 秒版）
 
-「评论和登录原来直接调 Supabase。免费项目 7 天没请求会被暂停，要靠定时任务保活；更主要的是我想自己写一遍后端。所以把它迁到了同源后端：EdgeOne 的 Node 函数，Express 框架，数据库是 PostgreSQL。登录换成 GitHub OAuth：授权回调回来服务端用 code 换 access_token，签发 JWT 放 httpOnly Cookie，前端读不到，只能调 `/api/auth/me`。原来靠数据库 RLS 挡的越权（只删自己的），现在写在 Express 里。幂等和限流还是放数据库层兜底——唯一约束和触发器。」
+「评论和登录原来直接调 Supabase。免费项目 7 天没请求会被暂停，要靠定时任务保活；更主要的是我想自己写一遍后端。所以把它迁到了同源后端：EdgeOne 的 Node 函数，Express 框架，数据库是 PostgreSQL（主库是 EdgeOne Makers 内置 PostgreSQL，Supabase 托管的 PostgreSQL 留作回退）。登录换成 GitHub OAuth：授权回调回来服务端用 code 换 access_token，签发 JWT 放 httpOnly Cookie，前端读不到，只能调 `/api/auth/me`。原来靠数据库 RLS 挡的越权（只删自己的），现在写在 Express 里。幂等和限流还是放数据库层兜底——唯一约束和触发器。」
 
 ---
+
+## 2.6 站内 AI 聊天助手（EdgeOne 函数代理 + SSE 流式 + 限流）
+
+### 一、它解决的问题
+
+想证明自己能接大模型：不是只会用网页版聊天，而是真正写出「前端 → 自己后端 → 模型 API → 流式回到浏览器」这条链路。要求：全站能打开、不登录也能问、密钥不暴露、有基本防护。
+
+### 二、技术难点到底在哪
+
+#### 难点 1：密钥不能进前端，所以要有自己的代理
+浏览器只调同源 `/api/ai/chat`；EdgeOne Node 函数里用 `MAKERS_MODELS_KEY` 调 EdgeOne Models 网关（默认模型 `@makers/deepseek-flash`，可用 `AI_MODEL` / `AI_BASE_URL` 覆盖）。key 只放控制台服务端环境变量，不进前端产物。
+
+#### 难点 2：流式输出（SSE）
+模型 API 开 `stream: true` 后返回 `text/event-stream`，每个分片是一行 `data: {...}`，从 `choices[0].delta.content` 取字。函数把上游流原样透传；前端用 `fetch` 读 `ReadableStream`，逐行解析并追加到当前消息（`EventSource` 只能 GET，不能用）。
+
+#### 难点 3：L1 请求校验
+messages ≤ 10 条、单条 ≤ 2000 字、总长 ≤ 8000、角色只允许 user/assistant（system 由服务端加）；`model` / `temperature` / `max_tokens 800` 服务端写死；30 秒无分片就中止。错误码 `INVALID / EMPTY / TOO_MANY / TOO_LONG → 400`。
+
+#### 难点 4：L2 限流——内存 Map 在 EdgeOne 上不生效
+EdgeOne Cloud Functions 是请求级的，每次请求新实例、不保留内存：内存 Map 版线上连续 25 次请求无一 429。改成 EdgeOne Blob 存储（`@edgeone/pages-blob`，`consistency: 'strong'`，key 为 IP 的 sha256，保留 24h 时间戳），规则每分钟 10 次、每天 200 次；Blob 不可用时回退内存 Map。已知局限：Blob 读-改-写非原子，并发下可能少计。
+
+### 三、面试怎么说（30 秒版）
+
+「AI 聊天不是前端直接调模型：浏览器只发同源 `/api/ai/chat`，EdgeOne 云函数拿服务端 `MAKERS_MODELS_KEY` 调模型网关，SSE 分片原样透传——这跟业界『后端 API route + 流式返回』的做法一致，Vercel AI SDK 的 `streamText` / `useChat` 也是这个结构，只是我们用 Vue + Express 手写。请求校验和模型参数放服务端；限流第一版内存 Map 上线发现 EdgeOne 云函数是请求级的、根本不生效，改成 Blob 强一致存储按 IP 计数。前端 `markdown-it` + `highlight.js` 动态加载，用 `fetch` 读流逐字追加；Flutter 端同一接口。完整实测和防护规则见文末《AI 聊天助手》一节。」
+
+---
+
 # 3. 面试题 · 整个项目中你遇到过的最难的问题是什么
 ### 二、30 秒口述版（先背这一句）
 
@@ -1071,46 +932,15 @@ GitHub OAuth 的完整流程：
 ---
 # 5. 面试官可能会问的问题与答案
 
-### 第 2 条 · 评论的乐观更新
+### 第 1 条 · 网站性能优化
 
-**Q2.1「失败回滚的时候，你怎么保证删掉的是对的那一条？」**
-
-答法：乐观插入之前先造一个本地 id 和 `clientId`，列表里立刻显示这条。请求失败时按 **id 精确 `filter`** 掉，不是 `pop` 最后一条 —— 因为期间用户可能又发了别的，或者别人插进来。删除已有评论也是先备份整个列表，失败再整体放回去。
-
-**Q2.2「用户手抖点两次呢？网络重试呢？」**
-
-答法：三道。第一道是 `submitting` 标志位，函数入口直接 return；第二道是按钮 `:loading` + 输入框 `:disabled`；第三道在数据库 —— `clientId` 写进表，`(author_id, client_id)` 唯一约束会把重复的那次挡掉。前两道是体验，第三道才是正确性：**能从 UI 绕过的限制都不算限制**。
+性能优化的问答写在 `2.1 三、面试官会怎么问，你怎么答`（Q1–Q5），这里不重复。
 
 ---
-### 第 3 条 · 构建期 Markdown
 
-**Q3.1「为什么非要在构建期编译？运行时渲染不行吗？」**
+### 第 2 条 · 快慢双版本部署
 
-答法：运行时渲染就要把 markdown-it 和 Shiki 打进 bundle。Shiki 带语法定义和主题，几百 KB，而且**首屏就要下载**。构建期编译之后客户端零额外 JS —— 现在首屏脚本总共 143 KiB，里面没有它们。
-
-**Q3.2「文章改了要重新构建吗？」**
-
-答法：要。内容是仓库里的 Markdown，改完 push，CI 重新构建再发布。代价是改一篇文章要等一次构建，换来的是访问时零解析成本 —— 这是把成本从「每次访问」挪到「一次构建」。
-
----
-### 第 4 条 · URL query 作为唯一状态源
-
-**Q4.1「为什么不把筛选条件放 Pinia？」**
-
-答法：放 store 就有两份真相 —— URL 一份、store 一份，刷新、分享链接、浏览器后退都会不同步。现在是所有条件从 `route.query` 派生，组件不存筛选状态。**URL 就是状态本身。**
-
-**Q4.2「翻页和搜索，都用 push 吗？」**
-
-答法：不一样，这是刻意的。翻页、切分类用 `push` —— 用户按后退应该能退回上一个筛选；边打字边搜用 `replace` —— 不然敲十个字母就是十条历史记录，用户按后退会陷在搜索里出不来。
-
-**Q4.3「用户手改 URL，传个 `page=999` 呢？」**
-
-答法：解析时校验，非法就用 `replace` 纠正（不留历史，避免死循环），页码超范围回落到最后一页。这条也写在代码注释里：**不要相信 URL 里的任何东西**。
-
----
-### 第 5 条 · 快慢双版本部署
-
-**Q5.1「一份源码怎么出两个版本？改的是哪几个配置项？」**
+**Q2.1「一份源码怎么出两个版本？改的是哪几个配置项？」**
 
 答法：分两类。
 
@@ -1130,31 +960,96 @@ GitHub OAuth 的完整流程：
 所以准确说法是：**4 组配置 + 3 个换文件的注入点**。不是「改五处」——按顿号数会数出七八个，按「配置块 + 入口替换」数才是 4 + 3，而且每一处都能指到代码。
 
 ---
-**Q5.4「自定义 mode 有个坑你知道吗？」**
+**Q2.2「自定义 mode 有个坑你知道吗？」**
 
 答法：知道。`NODE_ENV` 会跟着 mode 走，`naive` 不等于 `production`，所以在慢版里 `import.meta.env.PROD` 是 `false`、`DEV` 反而是 `true`。判断是不是生产构建不能看 `PROD`，要看 `mode`。这也是为什么配置分支全部写在 `defineConfig` 的 `mode` 参数上，没有散落在业务代码里。
 
 ---
-**Q5.5「页内切换两个版本，会不会丢状态？」**
+**Q2.3「页内切换两个版本，会不会丢状态？」**
 
 答法：会。它不是同一个页面里换组件，而是整页跳转到另一个 base（`/Blog/` ↔ `/Blog/naive/`），等于重新加载，滚动位置和筛选条件都不保留。没做成 iframe 是因为两版要各自独立跑 Lighthouse，iframe 里的页面测出来不准。
 
 ---
-**Q5.6「一致性检查脚本具体比什么、排除什么？」**
+**Q2.4「一致性检查脚本具体比什么、排除什么？」**
 
 答法：比两件东西。一是 `body` 的 `textContent`，压掉空白后逐字比；二是结构签名——h1 到 h3 的标题序列、header 里的链接和按钮文案。排除的是评论区和动态数据：它读线上真实数据，谁先留了言两边就不一样，那不属于「优化」的范畴。
 
 ---
-**Q5.7「只比文字，那图片被换了你看得出来吗？」**
+**Q2.5「只比文字，那图片被换了你看得出来吗？」**
 
 答法：看不出来，这是它的已知盲区。图片本来就是自变量——快版是 WebP 加 srcset、慢版是原图，本来就不该相同。真正该补的是「每页 img 数量和 alt 顺序」的签名来抓结构性错误，但我没做，因为阈值不好定，容易跟 srcset 的多档变体打架。这条我照实说，不装作全覆盖。
 
 ---
-**Q5.8「检查不通过会怎样？线上会变吗？」**
+**Q2.6「检查不通过会怎样？线上会变吗？」**
 
 答法：脚本 `process.exit(1)`，`build` job 失败，`deploy` job 有 `needs: build` 所以不执行。GitHub Pages 是原子部署，线上保留上一次成功的产物，不会出现半新半旧。日志在仓库 Actions 页面，点进那次红色运行能看到是哪一页、第几个字符开始不一致。
 
 ---
+
+### 第 3 条 · 评论的乐观更新
+
+**Q3.1「失败回滚的时候，你怎么保证删掉的是对的那一条？」**
+
+答法：乐观插入之前先造一个本地 id 和 `clientId`，列表里立刻显示这条。请求失败时按 **id 精确 `filter`** 掉，不是 `pop` 最后一条 —— 因为期间用户可能又发了别的，或者别人插进来。删除已有评论也是先备份整个列表，失败再整体放回去。
+
+**Q3.2「用户手抖点两次呢？网络重试呢？」**
+
+答法：三道。第一道是 `submitting` 标志位，函数入口直接 return；第二道是按钮 `:loading` + 输入框 `:disabled`；第三道在数据库 —— `clientId` 写进表，`(author_id, client_id)` 唯一约束会把重复的那次挡掉。前两道是体验，第三道才是正确性：**能从 UI 绕过的限制都不算限制**。
+
+---
+
+### 第 4 条 · 构建期 Markdown
+
+**Q4.1「为什么非要在构建期编译？运行时渲染不行吗？」**
+
+答法：运行时渲染就要把 markdown-it 和 Shiki 打进 bundle。Shiki 带语法定义和主题，几百 KB，而且**首屏就要下载**。构建期编译之后客户端零额外 JS —— 现在首屏脚本总共 143 KiB，里面没有它们。
+
+**Q4.2「文章改了要重新构建吗？」**
+
+答法：要。内容是仓库里的 Markdown，改完 push，CI 重新构建再发布。代价是改一篇文章要等一次构建，换来的是访问时零解析成本 —— 这是把成本从「每次访问」挪到「一次构建」。
+
+---
+
+### 第 5 条 · 自建后端（Express + PostgreSQL + GitHub OAuth）
+
+**Q5.1「为什么不用 Supabase 这类 BaaS，自己写后端图什么？」**
+
+答法：一开始评论和登录是前端直连 Supabase，上手快，但接口、鉴权、数据全被 SDK 接住，面试里被问「后端怎么做的」答不出自己写的那部分；免费项目 7 天没请求还会休眠。迁到同源 Node 函数（Express）+ PostgreSQL：接口、Cookie 会话、权限校验、幂等、限流都在自己代码里。现在主库是 EdgeOne Makers 内置 PostgreSQL（`MY_PG_*`），Supabase 只留作回退（`SUPABASE_*`）。
+
+**Q5.2「GitHub 登录的完整链路是什么？为什么把 JWT 放 httpOnly Cookie？」**
+
+答法：服务端生成 state 写 Cookie 防 CSRF，302 到 GitHub 授权页；回调带 code 回来，服务端比对 state，用 code + client_secret 换 access_token，再取用户信息 upsert 到 users 表，签发 JWT 放进 httpOnly + SameSite=Lax + Secure 的 Cookie，302 回原页。前端读不到（XSS 拿不到令牌），「我登录了吗」只能问 `GET /api/auth/me`。App 读不到浏览器 Cookie，所以另走 `POST /api/auth/token` 拿 JWT。
+
+**Q5.3「原来靠数据库 RLS 挡越权，自己写之后怎么保证安全？」**
+
+答法：权限规则搬到 Express 里：每个写接口先取登录态用户，`insert` 的 user_id 取自登录态而不是请求体，`delete` 条件带 `user_id = 当前用户`。数据库只当数据库用，用服务端密钥访问（主库走 `@edgeone/makers-pg` 的 Data API，回退走 Supabase PostgREST；`db/schema.sql` 里给 `service_role` 补齐表 GRANT，否则报 `42501`）。
+
+**Q5.4「弱网重试会不会重复评论？限流怎么做？」**
+
+答法：三道。前端 `submitting` 标志 + 按钮 loading；每次评论先生成 `client_id` 随重试带同一个；表上 `unique (user_id, client_id)`，PostgreSQL 报 `23505` 时后端当「已成功」返回。评论限流是 30 秒内同一用户一条：数据库触发器 `raise exception 'RATE_LIMITED'` + Express 里再判一次互为兜底；内容长度和敏感词在服务端也做。AI 接口按 IP 限流（Blob 计数，见 2.6）。
+
+---
+
+### 第 6 条 · 站内 AI 聊天助手
+
+**Q6.1「为什么浏览器不直接调大模型 API？」**
+
+答法：key 会暴露在前端；走同源 `/api/ai/chat`，EdgeOne 云函数用服务端 `MAKERS_MODELS_KEY` 调模型网关（默认 `@makers/deepseek-flash`，模型和参数服务端写死，请求体传什么都不看）。
+
+**Q6.2「为什么用 SSE？前端怎么读？」**
+
+答法：`stream: true` 后上游每片一行 `data: {...}`，取 `choices[0].delta.content`；函数原样透传 `text/event-stream`；前端 `fetch` + `body.getReader()` + `TextDecoder` 逐行解析（`EventSource` 只能 GET）。实测首片约 2.0s，12 片共 3035 字节。
+
+**Q6.3「你做了哪些防护？限流怎么实现的？」**
+
+答法：L1：messages ≤ 10 条、单条 ≤ 2000 字、总长 ≤ 8000、角色只 user/assistant（system 只由服务端加）、30s 无分片中止，错误码 400/429/500/502。L2：第一版内存 Map 上线实测完全不生效（EdgeOne 云函数请求级，连续 25 次无一 429），改成 EdgeOne Blob 强一致存储、key = IP 的 sha256，10 次/分、200 次/天；Blob 读-改-写非原子是已知局限。没做登录、验证码、内容审核。
+
+**Q6.4「两版和各端都接了吗？」**
+
+答法：Web 优化后 `/` 与优化前 `/naive/` 两版都有（同一份源码，`check:parity` 22/22），Flutter Android 端同一接口（Dio 流 + 自写 `SseParser`）。更多实测见文末《AI 聊天助手》。
+
+---
+
 ### 附加题（大概率会问）
 
 **「这个项目用了 AI 辅助吗？」**
