@@ -30,11 +30,8 @@
 - 503 service unavailable，表明服务器暂时处于超负载或正在停机维护，无法处理请求
 
 ---
-# REST API
-
----
 # SSE 流式响应
-
+		
 ---
 # OpenAI 兼容 API
 
