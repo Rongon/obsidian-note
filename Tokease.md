@@ -29,6 +29,7 @@
 - 501 Not Implemented，表示服务器不支持当前请求所需要的某个功能
 - 503 service unavailable，表明服务器暂时处于超负载或正在停机维护，无法处理请求
 
+---
 ## HTTP 请求与响应
 ## HTTP 方法
 ## HTTP 请求头与响应头
