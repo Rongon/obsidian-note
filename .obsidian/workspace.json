@@ -57,77 +57,9 @@
               "icon": "lucide-file",
               "title": "WorkExperience"
             }
-          },
-          {
-            "id": "97ba34354475d6b2",
-            "type": "leaf",
-            "state": {
-              "type": "markdown",
-              "state": {
-                "file": "SKILLS.md",
-                "mode": "source",
-                "source": false,
-                "backlinks": null,
-                "propertiesDisplay": null,
-                "inlineTitle": null
-              },
-              "icon": "lucide-file",
-              "title": "SKILLS"
-            }
-          },
-          {
-            "id": "0a515f00d2fe7afc",
-            "type": "leaf",
-            "state": {
-              "type": "markdown",
-              "state": {
-                "file": "MCP.md",
-                "mode": "source",
-                "source": false,
-                "backlinks": null,
-                "propertiesDisplay": null,
-                "inlineTitle": null
-              },
-              "icon": "lucide-file",
-              "title": "MCP"
-            }
-          },
-          {
-            "id": "72a27c00b3df5acd",
-            "type": "leaf",
-            "state": {
-              "type": "markdown",
-              "state": {
-                "file": "AI.md",
-                "mode": "source",
-                "source": false,
-                "backlinks": null,
-                "propertiesDisplay": null,
-                "inlineTitle": null
-              },
-              "icon": "lucide-file",
-              "title": "AI"
-            }
-          },
-          {
-            "id": "2bd69a501e7d0799",
-            "type": "leaf",
-            "state": {
-              "type": "markdown",
-              "state": {
-                "file": "Tokease.md",
-                "mode": "source",
-                "source": false,
-                "backlinks": null,
-                "propertiesDisplay": null,
-                "inlineTitle": null
-              },
-              "icon": "lucide-file",
-              "title": "Tokease"
-            }
           }
         ],
-        "currentTab": 6
+        "currentTab": 2
       }
     ],
     "direction": "vertical"
@@ -191,7 +123,7 @@
             "state": {
               "type": "outline",
               "state": {
-                "file": "Tokease.md",
+                "file": "WorkExperience.md",
                 "followCursor": false,
                 "showSearch": true,
                 "searchQuery": ""
@@ -307,20 +239,20 @@
       "obsidian-git:Open Git source control": false
     }
   },
-  "active": "2bd69a501e7d0799",
+  "active": "3aaa4d5010cd7a28",
   "lastOpenFiles": [
+    "AI.md",
+    "MCP.md",
+    "SKILLS.md",
+    "Blog.md",
     "Tokease.md",
     "WorkExperience.md",
     "Interview2026.md",
-    "Blog.md",
     "WorkExperience.md~RFe2793b.TMP",
-    "AI.md",
     "20261226155516699.png",
     "20261226155238630.png",
     "20261226154351069.png",
     "20261226153138673.png",
-    "MCP.md",
-    "SKILLS.md",
     "Blog.md~RFbad0b5.TMP",
     "Blog.md~RFba3d4e.TMP",
     "Blog.md~RFb9e56a.TMP",
